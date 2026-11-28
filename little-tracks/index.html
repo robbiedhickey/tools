@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Little Tracks: turn one long video or MP3 into numbered, card-ready tracks for a Yoto Make Your Own card. Free, runs in your browser.">
+<meta name="description" content="Little Tracks: turn one long video or MP3 into numbered, card-ready tracks for a Yoto Make Your Own card. Free.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><rect width='16' height='16' rx='3' fill='%23f5b301'/><g fill='%232b2a33'><rect x='9' y='2' width='2' height='10'/><rect x='11' y='3' width='2' height='2'/><rect x='12' y='5' width='2' height='2'/><rect x='13' y='7' width='1' height='2'/><rect x='5' y='9' width='5' height='5'/><rect x='4' y='10' width='7' height='3'/></g><g fill='%23fff'><rect x='6' y='10' width='1' height='2'/><rect x='8' y='10' width='1' height='2'/></g></svg>">
 <script>
 if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
@@ -208,6 +208,14 @@ if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
   #ctx .at { font-size:12px; color:var(--mut); padding:4px 10px 6px; font-variant-numeric:tabular-nums; }
   #ctx button { display:block; width:100%; text-align:left; border:0; background:transparent; border-radius:9px; padding:8px 10px; font-weight:600; }
   #ctx button:hover, #ctx button:focus-visible { background:var(--sun-soft); }
+  #library { margin:0 0 18px; }
+  #library h2 { margin-bottom:8px; }
+  #lib-list { display:flex; flex-direction:column; gap:6px; }
+  .lib-row { display:grid; grid-template-columns:44px 1fr auto; gap:12px; align-items:center; padding:8px 10px; border:1px solid var(--line); border-radius:12px; background:var(--panel2); }
+  .lib-row img, .lib-row .noart { width:44px; height:70px; border-radius:6px; object-fit:cover; background:var(--sun-soft); display:grid; place-items:center; font-size:20px; }
+  .lib-row b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lib-row .meta { color:var(--mut); font-size:13px; }
+  .lib-row .acts { display:flex; gap:6px; }
   footer { padding:6px 16px 22px; color:var(--mut); font-size:12.5px; text-align:center; }
 </style>
 </head>
@@ -268,6 +276,11 @@ if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
         </svg>
         <div><h1>Let's make a card!</h1><p>Turn one long video into songs your little one can skip through, one card at a time.</p></div>
       </div>
+      <div id="library" hidden>
+        <h2><span class="n">♪</span>My cards</h2>
+        <div id="lib-list"></div>
+        <p id="lib-usage" class="tip"></p>
+      </div>
       <h2><span class="n">1</span>Where's the music coming from?</h2>
       <div id="yt-big" class="choice">
         <h3>From a YouTube video</h3>
@@ -283,14 +296,14 @@ if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
           </div>
         </form>
         <p class="tip" style="margin-top:6px"><button type="button" id="yt-pass-change" class="linkish">Change passcode</button></p>
-        <p class="tip">We'll download the audio and look for the song list for you: the video's chapters first, then times or song names in its description. If there's no list, you can type one in.</p>
+        <p class="tip">We'll download the audio and look for the song list for you: the video's chapters first, then times or song names in its description. If there's no list, you can type one in. The audio comes through Robbie's home server; after that, everything happens on your device.</p>
         <div class="or">or</div>
       </div>
       <div class="choice"><h3>From a file on this computer</h3></div>
       <div class="drop" id="drop">
         <p>Drop an MP3 here, or</p>
         <label class="btn primary big">Choose a file…<input id="file2" type="file" accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg" hidden></label>
-        <p class="mut" style="font-size:12.5px;margin-bottom:0">Everything happens in your browser. Your audio is never uploaded.</p>
+        <p class="mut" style="font-size:12.5px;margin-bottom:0">Files you add here stay on your computer.</p>
       </div>
     </section>
 
@@ -452,7 +465,7 @@ if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
 
 <div id="print-sheet" aria-hidden="true"></div>
 
-<footer>Made for parents making cards for their kids. Your audio stays on your device. Little Tracks is an independent tool, not affiliated with or endorsed by Yoto. Yoto is a trademark of Yoto Ltd.</footer>
+<footer>Made for parents making cards for their kids. Files you add stay on your computer and your cards are saved in this browser. YouTube audio comes through Robbie's home server, which keeps the files for reuse and anonymous counts, but no record of who downloaded what. Little Tracks is an independent tool, not affiliated with or endorsed by Yoto. Yoto is a trademark of Yoto Ltd.</footer>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -545,7 +558,82 @@ function setStart(t, v) {
   t.ok = false; exported = false; save();
 }
 const storeKey = () => file && `little-tracks:${file.name}:${file.size}`;
-function save() { if (storeKey()) localStorage.setItem(storeKey(), JSON.stringify(tracks)); }
+function save() { if (storeKey()) localStorage.setItem(storeKey(), JSON.stringify(tracks)); cardSave(); }
+
+// ---------- My cards: everything about a card is kept in this browser (IndexedDB) ----------
+// "cards" holds the small, often-updated details; "audio" holds each card's MP3 once.
+const openDB = (() => { let p; return () => p ||= new Promise((res, rej) => {
+  const r = indexedDB.open('little-tracks', 1);
+  r.onupgradeneeded = () => { r.result.createObjectStore('cards', { keyPath: 'id' }); r.result.createObjectStore('audio'); };
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+}); })();
+async function idb(store, mode, fn) {
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(store, mode), req = fn(tx.objectStore(store));
+    tx.oncomplete = () => res(req?.result); tx.onerror = tx.onabort = () => rej(tx.error);
+  });
+}
+const cards = {
+  all: () => idb('cards', 'readonly', st => st.getAll()),
+  get: id => idb('cards', 'readonly', st => st.get(id)),
+  put: c => idb('cards', 'readwrite', st => st.put(c)),
+  audio: id => idb('audio', 'readonly', st => st.get(id)),
+  putAudio: (id, blob) => idb('audio', 'readwrite', st => st.put(blob, id)),
+  del: async id => { await idb('cards', 'readwrite', st => st.delete(id)); await idb('audio', 'readwrite', st => st.delete(id)); },
+};
+let cardId = null, cardMeta = null, cardTimer = null, thumbBlob = null;
+function cardSave() {
+  clearTimeout(cardTimer);
+  cardTimer = setTimeout(async () => {
+    if (!cardId || !dur || !file) return;
+    cardMeta = { ...(cardMeta || {}), id: cardId, title: $('album').value.trim() || file.name.replace(/\.[^.]+$/, ''),
+      artist: $('artist').value.trim(), fileName: file.name, duration: dur, tracks, updated: Date.now(),
+      created: cardMeta?.created || Date.now(), thumb: thumbBlob || null,
+      art: art.blob ? { blob: art.blob, x: art.x, y: art.y, zoom: art.zoom } : null };
+    try { await cards.put(cardMeta); } catch (e) { console.warn('Saving the card failed', e); }
+  }, 400);
+}
+const ytId = url => (url.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([\w-]{11})/) || [])[1];
+function ago(ts) {
+  const m = Math.round((Date.now() - ts) / 60000);
+  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
+}
+async function openCard(id) {
+  const c = await cards.get(id), audio = c && await cards.audio(id);
+  if (!audio) return msg("That card's audio is missing from this browser. Load the video or file again.", true);
+  await loadFile(new File([audio], c.fileName || 'audio.mp3', { type: audio.type || 'audio/mpeg' }), { card: c });
+}
+async function renderLibrary() {
+  let list = [];
+  try { list = (await cards.all()).sort((a, b) => b.updated - a.updated); } catch { return; }
+  $('library').hidden = !list.length;
+  const box = $('lib-list');
+  box.replaceChildren();
+  for (const c of list) {
+    const row = document.createElement('div');
+    row.className = 'lib-row';
+    const pic = c.art?.blob || c.thumb;
+    row.innerHTML = `${pic ? '<img alt="">' : '<span class="noart">♪</span>'}<div><b></b><span class="meta"></span></div>
+      <div class="acts"><button class="primary">Open</button><button>Delete</button></div>`;
+    if (pic) row.querySelector('img').src = URL.createObjectURL(pic);
+    row.querySelector('b').textContent = c.title;
+    const kept = c.tracks.filter(t => !t.skip).length;
+    const onCard = c.tracks.reduce((sum, t, i) => { const n = c.tracks.slice(i + 1).find(x => x.start != null); return t.skip || t.start == null ? sum : sum + ((n ? n.start : c.duration) - t.start); }, 0);
+    row.querySelector('.meta').textContent = `${kept} songs · ${fmt(onCard || c.duration, false)} · edited ${ago(c.updated)}` + (c.id === cardId && dur ? ' · open now' : '');
+    const [open, del] = row.querySelectorAll('button');
+    open.onclick = () => openCard(c.id);
+    del.onclick = async () => {  // two-step delete without a blocking dialog
+      if (del.dataset.armed) { await cards.del(c.id); if (c.id === cardId) cardId = null; return renderLibrary(); }
+      del.dataset.armed = '1'; del.textContent = 'Really delete?';
+      setTimeout(() => { delete del.dataset.armed; del.textContent = 'Delete'; }, 3000);
+    };
+    box.append(row);
+  }
+  const est = await navigator.storage?.estimate?.().catch(() => null);
+  $('lib-usage').textContent = (est ? `Saved in this browser (about ${Math.round(est.usage / 1e6)} MB). ` : 'Saved in this browser. ')
+    + "Clearing your browser's site data removes them.";
+}
 
 // ---------- loading & analysis ----------
 async function loadFile(f, preset = null) {
@@ -564,20 +652,31 @@ async function loadFile(f, preset = null) {
     file = f; bytes = new Uint8Array(ab); buf = player.buf = b; player.pos = 0; dur = b.duration; exported = false;
     analyze();
     $('file-name').textContent = f.name;
-    $('album').value = f.name.replace(/\.[^.]+$/, '');
-    if (preset?.title) $('album').value = preset.title;
-    const saved = localStorage.getItem(storeKey());
-    tracks = saved ? JSON.parse(saved) : preset?.tracks ? parseList(preset.tracks) : [];
+    cardId = preset?.card?.id || preset?.cardId || `file:${f.name}:${f.size}`;
+    cardMeta = preset?.card || await cards.get(cardId).catch(() => null) || null;
+    const fromCard = !!cardMeta;
+    $('album').value = cardMeta?.title || preset?.title || f.name.replace(/\.[^.]+$/, '');
+    $('artist').value = cardMeta?.artist || '';
+    art.img = null; art.blob = null; thumbBlob = cardMeta?.thumb || null;
+    $('art-thumb').hidden = !thumbBlob;
+    if (cardMeta?.art) setArt(cardMeta.art.blob, cardMeta.art); else drawArt();
+    const saved = fromCard ? null : localStorage.getItem(storeKey());
+    tracks = fromCard ? structuredClone(cardMeta.tracks) : saved ? JSON.parse(saved) : preset?.tracks ? parseList(preset.tracks) : [];
+    if (!fromCard) {  // a new card: keep the audio once, ask the browser not to evict it, save the details
+      cards.putAudio(cardId, f).then(() => navigator.storage?.persist?.()).catch(e => console.warn('Saving audio failed', e));
+      cardMeta = { id: cardId, created: Date.now() };
+      cardSave();
+    }
     $('text').value = tracks.length ? listText() : '';
     sel = null;
     resize();
     tracks.length ? select(firstTodo()) : (setView(0, dur), render());
     const found = { chapters: 'its chapters', 'description-times': 'timestamps in its description', 'description-names': 'song names in its description' }[preset?.source];
-    busy.finish(saved ? `Picked up where you left off: ${tracks.length} songs.`
+    busy.finish(fromCard || saved ? `Picked up where you left off: ${tracks.length} songs.`
       : found ? `Found ${tracks.length} songs ${{ chapters: "in the video's chapters", 'description-times': 'with times in the description', 'description-names': 'listed in the description' }[preset.source]}.`
       : preset ? "The video doesn't list its songs, so you'll type them in next."
       : `${fmt(dur)} of audio, ready to go.`);
-    msg(saved ? `Restored the tracks you saved for ${f.name}.`
+    msg(fromCard ? `Opened "${$('album').value}" from your cards.` : saved ? `Restored the tracks you saved for ${f.name}.`
       : found ? `Loaded ${tracks.length} tracks from ${found}.` + (tracks.some(t => !placed(t)) ? ' They have no times yet: press Play, then T each time a new track starts.' : ' Now check each start.')
       : preset ? `Loaded the audio, but the video has no chapters or track list. Paste one below.`
       : `Loaded ${f.name} (${fmt(dur)}). Next: add your track list.`);
@@ -905,8 +1004,7 @@ function approve() {
   if (!sel || !placed(sel)) return;
   sel.ok = true; save();
   const i = idx(sel), next = tracks.slice(i + 1).find(t => !t.ok) || tracks.find(t => !t.ok);
-  const b = $('i-ok').getBoundingClientRect();
-  if (next) { select(next); confetti(26, b.left + b.width / 2, b.top); msg(`${cheer()} On to "${next.title}".`); }
+  if (next) { select(next); msg(`${cheer()} On to "${next.title}".`); }
   else {
     player.pause(); render(); confetti(160);
     msg('Every song is checked. Time to make the card!'); $('export-card').scrollIntoView({ behavior: 'smooth' });
@@ -961,13 +1059,17 @@ function renderList() {
       <span class="ttl"></span><span class="len"></span>
       <button class="rp" data-i="${i}">▶</button><button class="rok">✓</button>`;
     row.querySelector('.at').textContent = placed(t) ? fmt(t.start) : '—';
-    row.querySelector('.ttl').textContent = t.title;
+    row.querySelector('.ttl').textContent = t.title + (t.skip && !/left out/i.test(t.title) ? ' (left out)' : '');
     row.querySelector('.len').textContent = placed(t) && (i + 1 === tracks.length || placed(tracks[i + 1])) ? fmt(trackEnd(t) - t.start, false) : '';
     const [rp, rok] = row.querySelectorAll('button');
     rp.disabled = rok.disabled = !placed(t);
     rp.setAttribute('aria-label', `Play "${t.title}"`); rp.title = placed(t) ? 'Play from just before this song starts' : 'Place this song first';
     rok.setAttribute('aria-label', `Sounds right: "${t.title}"`); rok.setAttribute('aria-pressed', !!t.ok);
     rok.title = t.ok ? 'Checked. Click to un-check' : 'Mark as sounding right';
+    if (t.skip) {  // a left-out part: offer to put it back right here
+      rok.textContent = '↩'; rok.removeAttribute('aria-pressed'); rok.disabled = false;
+      rok.title = 'Left out of the card. Click to add it back'; rok.setAttribute('aria-label', `Add "${t.title}" back to the card`);
+    }
     rp.onclick = e => {
       e.stopPropagation();
       if (playingTrack() === t) return stop();
@@ -976,8 +1078,9 @@ function renderList() {
     };
     rok.onclick = e => {
       e.stopPropagation();
+      if (t.skip) { t.skip = false; exported = false; save(); render(); return msg(`"${t.title}" is back on the card.`); }
       t.ok = !t.ok; save();
-      if (t.ok) { const r = rok.getBoundingClientRect(); confetti(18, r.left + r.width / 2, r.top); msg(`${cheer()} "${t.title}" is checked.`); }
+      if (t.ok) msg(`${cheer()} "${t.title}" is checked.`);
       render();
       if (t.ok && tracks.every(x => x.ok)) { confetti(160); msg('Every song is checked. Time to make the card!'); }
     };
@@ -1363,6 +1466,8 @@ async function fromYouTube(url) {
     localStorage.setItem('little-tracks:passcode', p);
   }
   player.pause();
+  const vid = ytId(url), mine = vid && await cards.get('Youtube:' + vid).catch(() => null);
+  if (mine) { await openCard(mine.id); $('yt-url2').value = ''; return msg(`You've made this one before, so it opened from your cards. No download needed.`); }
   busy.show('Getting the songs from YouTube', [
     ['download', 'Downloading the audio from YouTube'], ['convert', 'Turning it into an MP3'],
     ['tracks', 'Looking for the song list (chapters, then the description)'],
@@ -1387,11 +1492,12 @@ async function fromYouTube(url) {
     busy.go('decode', 'Almost there…');
     const blob = await (await dl(`/v1/jobs/${id}/file`)).blob();
     const title = j.info?.title || 'YouTube audio';
-    await loadFile(new File([blob], safe(title) + '.mp3', { type: 'audio/mpeg' }), { title, tracks: text, source });
-    thumbUrl = null;
-    if (j.thumbnail) { const t = await dl(j.thumbnail).catch(() => null); if (t?.ok) thumbUrl = URL.createObjectURL(await t.blob()); }
-    $('art-thumb').hidden = !thumbUrl;
-    if (thumbUrl && !art.img) setArt(thumbUrl);
+    const key = `${j.info?.extractor_key || 'Video'}:${j.info?.id || url}`;
+    await loadFile(new File([blob], safe(title) + '.mp3', { type: 'audio/mpeg' }), { title, tracks: text, source, cardId: key });
+    if (j.thumbnail && !thumbBlob) { const t = await dl(j.thumbnail).catch(() => null); if (t?.ok) thumbBlob = await t.blob(); }
+    $('art-thumb').hidden = !thumbBlob;
+    if (thumbBlob && !art.img) setArt(thumbBlob);
+    cardSave();
     $('yt-url2').value = '';
     showPasscode(false);
   } catch (err) {
@@ -1464,7 +1570,9 @@ const busy = {
   hide() { this.open = false; $('busy').hidden = true; },
 };
 $('busy-close').onclick = () => busy.hide();
-$('new-card').onclick = () => { player.pause(); starting = true; render(); scrollTo(0, 0); };
+$('new-card').onclick = () => { player.pause(); starting = true; render(); renderLibrary(); scrollTo(0, 0); };
+$('album').addEventListener('input', cardSave);
+$('artist').addEventListener('input', cardSave);
 $('back-to-card').onclick = () => { starting = false; render(); };
 $('ok-all').onclick = () => {
   tracks.forEach(t => { if (placed(t)) t.ok = true; }); save(); render();
@@ -1475,15 +1583,15 @@ $('save-zip').onclick = () => exportWith('zip');
 
 // ---------- card picture: 638×1011 (credit-card shape, what the Yoto app uses) ----------
 const CARD_W = 638, CARD_H = 1011;
-const art = { img: null, x: 0.5, y: 0.5, zoom: 1 };
-let thumbUrl = null;
-function setArt(src) {
-  const img = new Image();
+const art = { img: null, blob: null, x: 0.5, y: 0.5, zoom: 1 };
+function setArt(blob, pos = null) {  // blob: the picture file; pos: saved position/zoom when reopening a card
+  const img = new Image(), src = URL.createObjectURL(blob);
   img.onload = () => {
-    Object.assign(art, { img, x: 0.5, y: 0.5, zoom: 1 });
+    Object.assign(art, { img, blob, x: pos?.x ?? 0.5, y: pos?.y ?? 0.5, zoom: pos?.zoom ?? 1 });
     // slider runs from "whole picture fits" up to 3× past "fills the card"
     const fit = Math.min(CARD_W / img.width, CARD_H / img.height) / Math.max(CARD_W / img.width, CARD_H / img.height);
-    $('art-zoom').min = Math.min(1, fit).toFixed(3); $('art-zoom').value = 1; drawArt();
+    $('art-zoom').min = Math.min(1, fit).toFixed(3); $('art-zoom').value = art.zoom; drawArt();
+    if (!pos) cardSave();
   };
   img.onerror = () => msg("That picture couldn't be opened. Try a JPG or PNG.", true);
   img.src = src;
@@ -1531,9 +1639,9 @@ function listCard() {  // a printable back-of-card song list
   return c;
 }
 function cardCanvas() { const c = document.createElement('canvas'); c.width = CARD_W; c.height = CARD_H; paintArt(c.getContext('2d')); return c; }
-$('art-file').onchange = e => { const f = e.target.files[0]; if (f) setArt(URL.createObjectURL(f)); e.target.value = ''; };
-$('art-thumb').onclick = () => thumbUrl && setArt(thumbUrl);
-$('art-zoom').oninput = () => { art.zoom = +$('art-zoom').value; drawArt(); };
+$('art-file').onchange = e => { const f = e.target.files[0]; if (f) setArt(f); e.target.value = ''; };
+$('art-thumb').onclick = () => thumbBlob && setArt(thumbBlob);
+$('art-zoom').oninput = () => { art.zoom = +$('art-zoom').value; drawArt(); cardSave(); };
 {
   let d = null;
   $('art').addEventListener('pointerdown', e => { if (art.img) { d = { x: e.clientX, y: e.clientY, ax: art.x, ay: art.y }; $('art').setPointerCapture(e.pointerId); } });
@@ -1545,7 +1653,7 @@ $('art-zoom').oninput = () => { art.zoom = +$('art-zoom').value; drawArt(); };
     if (Math.abs(ey) > 1) art.y = Math.min(1, Math.max(0, d.ay + (e.clientY - d.y) * k / ey));
     drawArt();
   });
-  $('art').addEventListener('pointerup', () => d = null);
+  $('art').addEventListener('pointerup', () => { if (d) cardSave(); d = null; });
 }
 $('art-png').onclick = () => {
   if (!art.img) return msg('Choose a picture first.', true);
@@ -1600,6 +1708,7 @@ addEventListener('keydown', e => {
 render();
 resize();
 requestAnimationFrame(frame);
+renderLibrary();
 </script>
 </body>
 </html>
