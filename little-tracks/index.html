@@ -383,7 +383,7 @@ if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
           <rect x="4" y="23" width="11" height="2" fill="#e9dcc3"/><rect x="4" y="26" width="7" height="1" fill="#e9dcc3"/>
           <rect x="17" y="23" width="2" height="2" fill="#ff7eb6"/>
         </svg>
-        <div><h1>Let's make a card!</h1><p>Turn one long video into songs your little one can skip through, one card at a time.</p></div>
+        <div><h1>Let's make a card!</h1></div>
       </div>
       <div id="library" hidden>
         <h2><span class="n">♪</span>My cards</h2>
@@ -401,36 +401,34 @@ if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
           <div id="yt-pass-row" class="row" style="margin-top:8px" hidden>
             <input type="text" name="username" value="little-tracks" autocomplete="username" hidden>  <!-- lets password managers save/fill it -->
             <input id="yt-pass" name="password" type="password" placeholder="Passcode" aria-label="Passcode" autocomplete="current-password" style="width:16ch">
-            <span class="tip" style="margin:0">Ask Robbie for the passcode. This browser remembers it.</span>
+            
           </div>
           <div id="yt-pass-err" class="field-error" role="alert" hidden></div>
         </form>
         <p class="tip" style="margin-top:6px"><button type="button" id="yt-pass-change" class="linkish">Change passcode</button></p>
-        <p class="tip">We'll download the audio and look for the song list for you: the video's chapters first, then times or song names in its description. If there's no list, you can type one in. The audio comes through Robbie's home server; after that, everything happens on your device.</p>
         <div class="or">or</div>
       </div>
       <div class="choice"><h3>From a file on this computer</h3></div>
       <div class="drop" id="drop">
         <p>Drop an MP3 or M4A here, or</p>
         <label class="btn primary big">Choose a file…<input id="file2" type="file" accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg" hidden></label>
-        <p class="mut" style="font-size:12.5px;margin-bottom:0">Files you add here stay on your computer.</p>
       </div>
     </section>
 
     <section class="card" id="choose-card" hidden>
       <h2>How do you want to find the songs?</h2>
-      <div class="mut" id="choose-why">This video doesn't list its songs, so pick whichever is easier.</div>
+      <div class="mut" id="choose-why">No song list came with this audio.</div>
       <div class="paths">
         <div class="path">
           <div class="emoji">📝</div>
           <h3>I have the song list</h3>
-          <ul><li>Paste or type the song names, with times if you have them</li><li>Then press Play and tap <kbd>T</kbd> as each one starts</li></ul>
+          <ul><li>Type or paste the names, then tap <kbd>T</kbd> as each one starts</li></ul>
           <div><button id="choose-list" class="big">Type the songs…</button></div>
         </div>
         <div class="path rec">
           <div class="emoji">🔎</div>
           <h3>Find the songs for me <span class="tag">quicker</span></h3>
-          <ul><li>We play each spot where a new song probably starts</li><li>You answer yes or no: about 2 quick questions per song</li><li>Name each song as you find it, or later. Stop whenever you like</li></ul>
+          <ul><li>Listen to each likely song change and answer yes or no</li></ul>
           <div><button id="choose-find" class="primary big">Start the song finder</button></div>
         </div>
       </div>
@@ -440,7 +438,7 @@ if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
       <h2><span class="n">3</span>Songs <span id="progress" class="mut"></span></h2>
       <div id="list-head"><span id="file-name" class="mut"></span><button id="ok-all" class="good" hidden>✓ Approve all</button></div>
       <div id="list" role="listbox" aria-label="Tracks"></div>
-      <p class="mut" style="font-size:12.5px;margin:10px 2px 0">Click a song to zoom to its start, or its name to rename it. ▶ plays it, ✓ marks it as sounding right. <kbd>↑</kbd> <kbd>↓</kbd> move between songs.</p>
+      <p class="mut" style="font-size:12.5px;margin:10px 2px 0">Click a name to rename it. ✓ marks a song as sounding right.</p>
     </section>
 
     <section class="card" id="paste-card" hidden>
@@ -462,8 +460,8 @@ if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
       <div id="finder" hidden>
         <div class="where" id="f-where"></div>
         <h2 id="f-q">Does this song end here?</h2>
-        <div class="mut" style="font-size:14px" id="f-sub">Playing from 3 seconds before. Listen for the change.</div>
-        <div id="f-talk" hidden>This part sounds like someone talking, not a song. <button id="f-skip-talk" class="linkish" style="color:#7a5800">Jump ahead to where the music comes back</button></div>
+        <div class="mut" style="font-size:14px" id="f-sub"></div>
+        <div id="f-talk" hidden>Sounds like talking. <button id="f-skip-talk" class="linkish" style="color:#7a5800">Skip to the music</button></div>
         <div class="f-answers">
           <button id="f-yes" class="good">✓ Yes, the next song starts <kbd>Y</kbd></button>
           <button id="f-no">No, it keeps going <kbd>N</kbd></button>
@@ -501,7 +499,7 @@ if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
             <button id="t-gap" title="N">Next quiet gap ⏭</button>
             <button id="t-back" title="Shift+←">⏪ Back 5s</button>
           </div>
-          <p class="tip">The gap buttons jump to the next (or previous) likely song change: a pause where the music also changes (often a song change) and plays from just before it. Speed up with 1.5× or 2× above. Taps land 0.25s early to cover reaction time, and you fine-tune every start in the next step.
+          <p class="tip">The gap buttons jump to the next likely song change.
             <br><kbd>T</kbd> it starts now · <kbd>N</kbd> next gap · <kbd>Shift</kbd>+<kbd>N</kbd> previous gap · <kbd>Space</kbd> play/stop</p>
         </div>
 
@@ -551,8 +549,7 @@ if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
               <button id="v-whole" aria-pressed="false">Whole song</button>
             </div>
           </div>
-          <p class="tip">▶ Play and Space work like any player: stop stays where you stopped. Only the replay buttons jump back, so you can hear the same spot again.<br>
-            <kbd>R</kbd> replay start · <kbd>Shift</kbd>+<kbd>R</kbd> hear ending · <kbd>E</kbd> song ends here · <kbd>[</kbd> <kbd>]</kbd> nudge start · <kbd>Enter</kbd> approve · <kbd>?</kbd> all shortcuts</p>
+          <p class="tip">            <kbd>R</kbd> replay start · <kbd>Shift</kbd>+<kbd>R</kbd> hear ending · <kbd>E</kbd> song ends here · <kbd>[</kbd> <kbd>]</kbd> nudge start · <kbd>Enter</kbd> approve · <kbd>?</kbd> all shortcuts</p>
         </div>
         <div class="actions"><span class="spacer"></span><button id="i-del">Delete track</button></div>
       </div>
@@ -569,7 +566,7 @@ if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
         <button id="save-dir" class="primary big" hidden>Save tracks to a folder…</button>
         <button id="save-zip" class="big">Download .zip</button>
       </div>
-      <p class="tip">Files are numbered (01, 02, …) so they stay in order. MP3 and M4A files are cut without re-encoding, so there's no quality loss. Then in the Yoto app, start a new Make Your Own playlist, add the files, and link it to a card.</p>
+      <p class="tip">Then in the Yoto app, make a new Make Your Own playlist and add the files.</p>
       <h3 class="sub">Card picture <span class="mut" style="font-weight:400">(optional)</span></h3>
       <div class="art-wrap">
         <canvas id="art" width="638" height="1011" aria-label="Card picture preview. Drag to move the picture."></canvas>
@@ -583,7 +580,7 @@ if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
           <label class="chk"><input id="art-list" type="checkbox" checked> Also print a song-list card</label>
         </div>
       </div>
-      <p class="tip">Yoto cards are credit-card size (54 × 86 mm). The download is 638 × 1011 pixels, the same shape the Yoto app uses for card art. When printing, set Scale to 100% (Actual size) so the cards come out the right size.</p>
+      <p class="tip">When printing, set Scale to 100%.</p>
     </section>
   </div>
 </main>
@@ -600,7 +597,7 @@ if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
       <section><h4>Songs</h4><dl><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Previous / next song</dd><dt><kbd>Enter</kbd></dt><dd>Sounds right, next song</dd><dt><kbd>M</kbd></dt><dd>Add a new song at the playhead (or right-click → Add a new song here)</dd></dl></section>
       <section><h4>This list</h4><dl><dt><kbd>?</kbd></dt><dd>Show or hide shortcuts</dd><dt><kbd>Esc</kbd></dt><dd>Close</dd></dl></section>
     </div>
-    <p class="tip">Shortcuts pause while you're typing in a box. Mouse: click the waveform to move the playhead, scroll to zoom, drag a colored line to move a song, and <b>right-click</b> (two-finger click) to start or end the selected song right there.</p>
+    
   </div>
 </div>
 
@@ -618,7 +615,7 @@ if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
 
 <div id="print-sheet" aria-hidden="true"></div>
 
-<footer>Made for parents making cards for their kids. Files you add stay on your computer and your cards are saved in this browser. YouTube audio comes through Robbie's home server, which keeps the files for reuse and anonymous counts, but no record of who downloaded what. Little Tracks is an independent tool, not affiliated with or endorsed by Yoto. Yoto is a trademark of Yoto Ltd.</footer>
+<footer>Not affiliated with Yoto.</footer>
 
 <script>
 let urlAtLoad = location.hash;  // read before the first render rewrites the URL (see syncUrl)
@@ -629,7 +626,7 @@ const MIP = 64;          // samples per precomputed min/max bucket, for fast zoo
 const REACTION = 0.25;   // taps land this much earlier to cover reaction time
 let file = null, bytes = null, buf = null, mip = null, gaps = [], dur = 0;
 let tracks = [], sel = null, view = { a: 0, b: 1 }, viewDirty = false, P = null, OV = null, drag = null;
-let starting = false, mode = 'start', lead = 2, audition = null, exported = false, labels = [];
+let starting = false, mode = 'start', lead = 0, audition = null, exported = false, labels = [];
 const dpr = () => window.devicePixelRatio || 1;
 const PAL = ['#ffc93c', '#5cc8a8', '#6ab7ff', '#b48cff', '#ff7eb6', '#ff9f5a', '#8fd16a'];  // one candy colour per track
 const hue = t => PAL[Math.max(0, tracks.indexOf(t)) % PAL.length];
@@ -806,7 +803,7 @@ async function renderLibrary() {
   }
   const est = await navigator.storage?.estimate?.().catch(() => null);
   $('lib-usage').textContent = (est ? `Saved in this browser (about ${Math.round(est.usage / 1e6)} MB). ` : 'Saved in this browser. ')
-    + "Clearing your browser's site data removes them.";
+    + '';
 }
 
 // ---------- loading & analysis ----------
@@ -1419,7 +1416,6 @@ function render() {
   $('load-card').hidden = !!dur && !starting;
   const editing = !!dur && !starting, noSongs = editing && !tracks.length;
   $('choose-card').hidden = !(noSongs && !finder && !pasteChosen);
-  $('choose-why').textContent = 'No song list came with this audio, so pick whichever is easier.';
   $('list-card').hidden = !editing || (noSongs && !finder);
   $('paste-card').hidden = !editing || !!finder || (noSongs && !pasteChosen);
   $('export-card').hidden = !editing || !tracks.length || !!finder;
@@ -1487,7 +1483,7 @@ function renderList() {
     ro.onclick = e => { e.stopPropagation(); openSong(t); };
     row.ondblclick = () => openSong(t);
     rp.disabled = rok.disabled = !placed(t);
-    rp.setAttribute('aria-label', `Play "${t.title}"`); rp.title = placed(t) ? 'Play from just before this song starts' : 'Place this song first';
+    rp.setAttribute('aria-label', `Play "${t.title}"`); rp.title = placed(t) ? 'Play this song' : 'Place this song first';
     rok.setAttribute('aria-label', `Sounds right: "${t.title}"`); rok.setAttribute('aria-pressed', !!t.ok);
     rok.title = t.ok ? 'Checked. Click to un-check' : 'Mark as sounding right';
     if (t.skip) {  // a left-out part: offer to put it back right here
@@ -1871,7 +1867,7 @@ showPasscode(!passcode());
 $('yt-pass-change').onclick = () => showPasscode(true);
 async function dl(path, opts = {}) {
   const r = await fetch(DL + path, { ...opts, headers: { Authorization: `Bearer ${passcode()}`, 'Content-Type': 'application/json', ...(opts.headers || {}) } });
-  if (r.status === 401) { localStorage.removeItem('little-tracks:passcode'); throw Object.assign(new Error("That passcode didn't work. Check it with Robbie and type it again."), { passcode: true }); }
+  if (r.status === 401) { localStorage.removeItem('little-tracks:passcode'); throw Object.assign(new Error("That passcode didn't work. Check it and type it again."), { passcode: true }); }
   if (r.status === 429) {  // locked out after wrong passcodes, or the downloader is busy
     const j = await r.clone().json().catch(() => ({}));
     if (/passcode/i.test(j.error || '')) throw Object.assign(new Error(j.error), { passcode: true });
@@ -2098,7 +2094,12 @@ function musicResumesAfter(t) {
 }
 function finderStart() {
   if (!tracks.length) { const first = { start: 0, title: 'Song 1', ok: false }; tracks.push(first); save(); }
-  const list = [...likelyGaps].sort((a, b) => a.t - b.t), last = tracks.filter(placed).reduce((m, t) => Math.max(m, t.start), 0);
+  // Pauses within 5 s of each other are one question, asked at the latest: on the test mix the earlier ones were
+  // the previous song fading out, and the real change was the last pause before the music came back (20 -> 16 questions there; 65 -> 58 on a
+  // 61-min mix with 42 chapters, with the same songs found).
+  const list = [], last = tracks.filter(placed).reduce((m, t) => Math.max(m, t.start), 0);
+  let groupStart = -1e9;  // measured from the group's first pause, so a run of pauses can't drift past the real change
+  for (const g of [...likelyGaps].sort((a, b) => a.t - b.t)) { if (g.t - groupStart <= 5) list[list.length - 1] = g; else { list.push(g); groupStart = g.t; } }
   finder = { list, i: Math.max(0, list.findIndex(g => g.t > last)), history: [] };
   if (list.findIndex(g => g.t > last) < 0) finder.i = list.length;
   screen = 'list';
@@ -2166,8 +2167,7 @@ function finderDone(reachedEnd = false) {
   render();
   const n = tracks.length;
   select(firstTodo());
-  msg(`${reachedEnd ? "That's every spot. " : ''}Found ${n} song${n === 1 ? '' : 's'}. Now check each start, and rename them as you go.` +
-      ' The last song runs to the end of the video; use 📍 Song ends here to leave the rest out.');
+  msg(`Found ${n} song${n === 1 ? '' : 's'}. Now check each start.`);
 }
 function renderFinder() {
   if (!finder) return;
@@ -2177,7 +2177,7 @@ function renderFinder() {
   if (cur) {
     $('f-q').textContent = `Does ${cur.title} end here?`;
     $('f-no').firstChild.textContent = `No, ${cur.title} keeps going `;
-    $('f-sub').textContent = `It started at ${fmt(cur.start)}. Playing from 3 seconds before this spot: listen for the next song.`;
+    $('f-sub').textContent = `Started at ${fmt(cur.start)}.`;
   }
   $('f-talk').hidden = !(c && talkyAt(c.t));
   $('f-back').disabled = !finder.history.length;
