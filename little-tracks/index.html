@@ -851,8 +851,8 @@ async function loadFile(f, preset = null) {
       : `${fmt(dur)} of audio, ready to go.`);
     msg(fromCard ? `Opened "${$('album').value}" from your cards.` : saved ? `Restored the tracks you saved for ${f.name}.`
       : found ? `Loaded ${tracks.length} tracks from ${found}.` + (tracks.some(t => !placed(t)) ? ' They have no times yet: press Play, then T each time a new track starts.' : ' Now check each start.')
-      : preset ? `Loaded the audio, but the video has no chapters or track list. Paste one below.`
-      : `Loaded ${f.name} (${fmt(dur)}). Next: add your track list.`);
+      : preset ? `Loaded the audio, but the video has no chapters or song list. Pick how to find the songs below.`
+      : `Loaded ${f.name} (${fmt(dur)}). Next: pick how to find the songs.`);
     if (!saved && preset?.tracks) save();
   } catch (err) {
     busy.fail(`We couldn't open ${f.name}. It may not be an audio file, or your browser can't read this kind. An MP3 always works.`);
