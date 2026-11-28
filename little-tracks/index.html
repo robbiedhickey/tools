@@ -17,7 +17,7 @@ if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
-<title>Little Tracks: turn any MP3 into a Yoto card full of songs</title>
+<title>Little Tracks: turn any YouTube video into a Yoto card full of songs</title>
 <style>
   :root { color-scheme: light;
     --bg:#fbf7f0; --panel:#ffffff; --panel2:#f5efe4; --line:#e9e1d3; --fg:#2b2a33; --mut:#7b7568;
@@ -128,6 +128,9 @@ if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
   .choice h3 { margin:4px 0 8px; font-size:15px; }
   .or { text-align:center; color:var(--mut); margin:14px 0 10px; font-weight:600; }
   #yt-url2 { flex:1; min-width:16ch; font-size:15px; padding:10px 12px; }
+  input[type=password] { background:var(--input); color:var(--fg); border:1px solid var(--line); border-radius:10px; padding:7px 10px; font:inherit; }
+  button.linkish { background:none; border:0; padding:0; color:var(--mut); text-decoration:underline; font-weight:500; font-size:13px; }
+  button.linkish:hover:not(:disabled) { background:none; color:var(--fg); }
   #busy { position:fixed; inset:0; background:rgba(30,25,15,.45); display:grid; place-items:center; z-index:10; padding:16px; }
   #busy[hidden] { display:none; }
   .busy-card { background:var(--panel); border-radius:22px; padding:24px 26px; width:min(460px, 100%); box-shadow:0 20px 50px -20px rgba(0,0,0,.5); text-align:center; }
@@ -210,7 +213,7 @@ if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
 </head>
 <body>
 <header>
-  <a class="brand" href="./"><svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges"><rect width="16" height="16" rx="3" fill="var(--sun)"/><g fill="#2b2a33"><rect x="9" y="2" width="2" height="10"/><rect x="11" y="3" width="2" height="2"/><rect x="12" y="5" width="2" height="2"/><rect x="13" y="7" width="1" height="2"/><rect x="5" y="9" width="5" height="5"/><rect x="4" y="10" width="7" height="3"/></g><g fill="#fff"><rect x="6" y="10" width="1" height="2"/><rect x="8" y="10" width="1" height="2"/></g></svg><span><b>Little Tracks</b><small id="tagline">Turn any MP3 into a Yoto card full of songs.</small></span></a>
+  <a class="brand" href="./"><svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges"><rect width="16" height="16" rx="3" fill="var(--sun)"/><g fill="#2b2a33"><rect x="9" y="2" width="2" height="10"/><rect x="11" y="3" width="2" height="2"/><rect x="12" y="5" width="2" height="2"/><rect x="13" y="7" width="1" height="2"/><rect x="5" y="9" width="5" height="5"/><rect x="4" y="10" width="7" height="3"/></g><g fill="#fff"><rect x="6" y="10" width="1" height="2"/><rect x="8" y="10" width="1" height="2"/></g></svg><span><b>Little Tracks</b><small id="tagline">Turn any YouTube video into a Yoto card full of songs.</small></span></a>
   <ol class="steps" aria-label="Progress">
     <li id="s1"><span class="dot">1</span>Pick audio</li>
     <li id="s2"><span class="dot">2</span>List the songs</li>
@@ -266,12 +269,20 @@ if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
         <div><h1>Let's make a card!</h1><p>Turn one long video into songs your little one can skip through, one card at a time.</p></div>
       </div>
       <h2><span class="n">1</span>Where's the music coming from?</h2>
-      <div id="yt-big" class="choice" hidden>
+      <div id="yt-big" class="choice">
         <h3>From a YouTube video</h3>
-        <form id="yt2" class="row">
-          <input id="yt-url2" type="text" placeholder="Paste a YouTube link here" aria-label="YouTube link">
-          <button class="primary big">Get the songs</button>
+        <form id="yt2">
+          <div class="row">
+            <input id="yt-url2" type="text" placeholder="Paste a YouTube link here" aria-label="YouTube link">
+            <button class="primary big">Get the songs</button>
+          </div>
+          <div id="yt-pass-row" class="row" style="margin-top:8px" hidden>
+            <input type="text" name="username" value="little-tracks" autocomplete="username" hidden>  <!-- lets password managers save/fill it -->
+            <input id="yt-pass" name="password" type="password" placeholder="Passcode" aria-label="Passcode" autocomplete="current-password" style="width:16ch">
+            <span class="tip" style="margin:0">Ask Robbie for the passcode. This browser remembers it.</span>
+          </div>
         </form>
+        <p class="tip" style="margin-top:6px"><button type="button" id="yt-pass-change" class="linkish">Change passcode</button></p>
         <p class="tip">We'll download the audio and look for the song list for you: the video's chapters first, then times or song names in its description. If there's no list, you can type one in.</p>
         <div class="or">or</div>
       </div>
@@ -1307,11 +1318,50 @@ $('copy').onclick = async () => { await navigator.clipboard.writeText(listText()
 $('i-skip').onchange = () => { if (sel) { sel.skip = $('i-skip').checked; exported = false; save(); render(); } };
 $('save-dir').onclick = () => exportWith('dir');
 
-// Local helper (helper.py) adds YouTube download; only probe for it when running on this computer.
-if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) fetch('/api/helper').then(r => r.ok ? r.json() : null).then(j => { if (j?.youtube) { $('yt-big').hidden = false; $('tagline').textContent = 'Turn any YouTube video into a Yoto card full of songs.'; document.title = 'Little Tracks: turn any YouTube video into a Yoto card full of songs'; } }).catch(() => {});
+// ---------- From a YouTube video: uses the passcode-protected yt-dlp service on Robbie's NAS ----------
+const DL = localStorage.getItem('little-tracks:dl-base') || 'https://ytdl.robbiehickey.com';  // override for testing
+const passcode = () => localStorage.getItem('little-tracks:passcode') || '';
+function showPasscode(need) { $('yt-pass-row').hidden = !need; if (need) $('yt-pass').value = passcode(); }
+showPasscode(!passcode());
+$('yt-pass-change').onclick = () => showPasscode(true);
+async function dl(path, opts = {}) {
+  const r = await fetch(DL + path, { ...opts, headers: { Authorization: `Bearer ${passcode()}`, 'Content-Type': 'application/json', ...(opts.headers || {}) } });
+  if (r.status === 401) { localStorage.removeItem('little-tracks:passcode'); showPasscode(true); throw new Error("That passcode didn't work. Check it and try again."); }
+  return r;
+}
+// Best starting song list from the video's info: chapters, then timestamped lines, then names under a "Songs:" heading.
+function songList(info) {
+  const hms = s => { s = Math.round(s); const h = s / 3600 | 0, m = (s % 3600) / 60 | 0, x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+  const ch = info.chapters || [];
+  if (ch.length >= 2) return [ch.map(c => `${hms(c.start_time)} ${c.title.trim()}`).join('\n'), 'chapters'];
+  const lines = (info.description || '').split('\n').map(l => l.trim()), timed = [];
+  const edge = /^[\s\-–—|:.,)(\[\]]+|[\s\-–—|:.,)(\[\]]+$/g;
+  for (const l of lines) {
+    const m = l.match(/(\d{1,2}:\d{2}(?::\d{2})?)/);
+    const title = m && (l.slice(0, m.index) + ' ' + l.slice(m.index + m[0].length)).replace(edge, '');
+    if (title) timed.push(`${m[1]} ${title}`);
+  }
+  if (timed.length >= 2) return [timed.join('\n'), 'description-times'];
+  for (let i = 0; i < lines.length; i++) {
+    if (!lines[i].endsWith(':') || !/\b(songs?|tracks?|track ?list|set ?list|includ\w*)\b/i.test(lines[i])) continue;
+    const names = [];
+    for (const x of lines.slice(i + 1)) {
+      if (!x) { if (names.length) break; continue; }
+      if (x.length > 80 || x.includes('http') || x.startsWith('#')) break;
+      names.push(x);
+    }
+    if (names.length >= 2) return [names.join('\n'), 'description-names'];
+  }
+  return ['', null];
+}
 async function fromYouTube(url) {
   url = url.trim();
   if (!url) return;
+  if (!$('yt-pass-row').hidden) {
+    const p = $('yt-pass').value.trim();
+    if (!p) { $('yt-pass').focus(); return msg('Enter the passcode first.', true); }
+    localStorage.setItem('little-tracks:passcode', p);
+  }
   player.pause();
   busy.show('Getting the songs from YouTube', [
     ['download', 'Downloading the audio from YouTube'], ['convert', 'Turning it into an MP3'],
@@ -1319,27 +1369,36 @@ async function fromYouTube(url) {
     ['decode', 'Getting the audio ready to edit'], ['draw', 'Drawing the waveform']]);
   busy.go('download', 'Long videos can take a minute or two.');
   try {
-    const r = await fetch('/api/youtube', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
+    let r = await dl('/v1/jobs', { method: 'POST', body: JSON.stringify({ url, format: 'mp3' }) });
     let j = await r.json();
     if (!r.ok) throw new Error(j.error);
-    const id = j.job;
+    const id = j.id;
     for (;;) {
-      await new Promise(res => setTimeout(res, 600));
-      j = await (await fetch('/api/job/' + id)).json();
+      await new Promise(res => setTimeout(res, 800));
+      j = await (await dl('/v1/jobs/' + id)).json();
       if (j.stage === 'error') throw new Error(j.error);
       if (j.stage === 'done') break;
-      busy.go(j.stage);
+      if (j.stage === 'queued') busy.go('download', 'Waiting for a free spot. Someone else is downloading right now.');
+      else { busy.go(j.stage, j.stage === 'download' ? 'Long videos can take a minute or two.' : 'This part takes about as long as the download.'); }
       if (j.stage === 'download') busy.pct(j.pct);
     }
+    busy.go('tracks');
+    const [text, source] = songList(j.info || {});
     busy.go('decode', 'Almost there…');
-    const blob = await (await fetch(j.result.audio)).blob();
-    await loadFile(new File([blob], safe(j.result.title) + '.mp3', { type: 'audio/mpeg' }), j.result);
-    thumbUrl = j.result.thumb || null;
+    const blob = await (await dl(`/v1/jobs/${id}/file`)).blob();
+    const title = j.info?.title || 'YouTube audio';
+    await loadFile(new File([blob], safe(title) + '.mp3', { type: 'audio/mpeg' }), { title, tracks: text, source });
+    thumbUrl = null;
+    if (j.thumbnail) { const t = await dl(j.thumbnail).catch(() => null); if (t?.ok) thumbUrl = URL.createObjectURL(await t.blob()); }
     $('art-thumb').hidden = !thumbUrl;
     if (thumbUrl && !art.img) setArt(thumbUrl);
     $('yt-url2').value = '';
+    showPasscode(false);
   } catch (err) {
-    busy.fail(/link/i.test(err.message) ? err.message : `YouTube didn't give us the audio. Check the link and try again. (${err.message})`);
+    const m = err.message || String(err);
+    busy.fail(/passcode|link|minutes long|Busy/i.test(m) ? m
+      : /fetch|network/i.test(m) ? "We couldn't reach the downloader. It may be offline for a moment, so try again soon."
+      : `YouTube didn't give us the audio. Check the link and try again. (${m})`);
   }
 }
 $('yt2').onsubmit = e => { e.preventDefault(); fromYouTube($('yt-url2').value); };
@@ -1516,12 +1575,12 @@ $('keys-close').onclick = () => keysOpen(false);
 $('keys').onclick = e => { if (e.target === $('keys')) keysOpen(false); };
 addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('keys').hidden) { e.preventDefault(); return keysOpen(false); }
-  if (e.key === '?' && !e.target.matches?.('input[type=text], textarea')) { e.preventDefault(); return keysOpen($('keys').hidden); }
+  if (e.key === '?' && !e.target.matches?.('input[type=text], input[type=password], textarea')) { e.preventDefault(); return keysOpen($('keys').hidden); }
   if (!$('keys').hidden) return;
 });
 addEventListener('keydown', e => {
   if (!$('keys').hidden) return;
-  if (e.target.matches('input[type=text], textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.matches('input[type=text], input[type=password], textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
   const i = sel ? idx(sel) : -1, step = e.shiftKey ? 1 : 0.1;
   const keys = {
     ' ': toggle, 'r': () => e.shiftKey ? hearEnd() : replay(), 'p': replay, 't': tap, 'n': () => jumpGap(e.shiftKey ? -1 : 1), 'e': endHere,

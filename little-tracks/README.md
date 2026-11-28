@@ -1,20 +1,16 @@
 # Little Tracks
 
-Turn one long video or MP3 into numbered, card-ready tracks for a Yoto Make Your Own card.
-Live at https://tools.robbiehickey.com/little-tracks/ — everything runs in the browser.
+Turn one long YouTube video or MP3 into numbered, card-ready tracks for a Yoto Make Your Own card.
+Live at https://tools.robbiehickey.com/little-tracks/
 
-## Local helper (adds "From a YouTube video")
+Everything except the YouTube download runs in the browser: decoding, the waveform editor,
+frame-accurate MP3 cuts (no re-encode), the zip/folder export, and card art/printing.
 
-```bash
-python3 little-tracks/helper.py
-```
+**From a YouTube video** calls the passcode-protected yt-dlp service on the NAS
+(`ytdl.robbiehickey.com`, source in `nas-ops/ytdlp-api`). The page asks for the passcode once
+and remembers it in that browser. The song list comes from the video's chapters, then
+timestamps in its description, then a list of song names under a "Songs:"-style heading.
 
-Opens http://127.0.0.1:8765/ with the same page plus a YouTube box: yt-dlp downloads the audio as MP3
-and the page starts you off with a song list from the video's chapters, timestamps in its description,
-or song names in its description (then you tap along to place them). It also grabs the thumbnail for
-the card picture.
-
-Needs `yt-dlp` and `ffmpeg` on PATH. If downloads start failing, run `brew upgrade yt-dlp`.
-Downloads are cached in `$TMPDIR/tracksplit-yt/`.
-
-Check: `python3 little-tracks/test_helper.py`
+To test against a local copy of the service, set `localStorage['little-tracks:dl-base']`
+(for example to `http://127.0.0.1:18767`) and serve this folder from `http://127.0.0.1:8765`,
+which the service allows as an origin.
