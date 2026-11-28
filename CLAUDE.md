@@ -15,6 +15,7 @@ Apps typically start as a single static HTML file at the root and grow into some
 | Drum Patterns | `drum-patterns.html` | Static |
 | Dankcoin Capital Recovery Services | `dankcoin-capital-recovery-services.html` | Static |
 | Restaurant Week Radius | `restaurant-week.html` | Static |
+| Little Tracks | `little-tracks/` | Static page (`index.html`). Optional local helper `little-tracks/helper.py` serves the same page and adds YouTube download via yt-dlp |
 
 When a static app outgrows a single file, the pattern is:
 1. Move it to its own directory (`my-app/index.html`)

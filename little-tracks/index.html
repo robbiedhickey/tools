@@ -1,0 +1,1546 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Little Tracks: turn one long video or MP3 into numbered, card-ready tracks for a Yoto Make Your Own card. Free, runs in your browser.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><rect width='16' height='16' rx='3' fill='%23f5b301'/><g fill='%232b2a33'><rect x='9' y='2' width='2' height='10'/><rect x='11' y='3' width='2' height='2'/><rect x='12' y='5' width='2' height='2'/><rect x='13' y='7' width='1' height='2'/><rect x='5' y='9' width='5' height='5'/><rect x='4' y='10' width='7' height='3'/></g><g fill='%23fff'><rect x='6' y='10' width='1' height='2'/><rect x='8' y='10' width='1' height='2'/></g></svg>">
+<script>
+if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+  var cfBeacon = document.createElement('script');
+  cfBeacon.defer = true;
+  cfBeacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+  cfBeacon.setAttribute('data-cf-beacon', '{"token": "e877c17e959745df9e3a3ada25fffa2d"}');
+  document.head.appendChild(cfBeacon);
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
+<title>Little Tracks: turn any MP3 into a Yoto card full of songs</title>
+<style>
+  :root { color-scheme: light;
+    --bg:#fbf7f0; --panel:#ffffff; --panel2:#f5efe4; --line:#e9e1d3; --fg:#2b2a33; --mut:#7b7568;
+    --accent:#14897c; --accent-hi:#0f7468; --accent-soft:#dff3ef; --sun:#f5b301; --sun-soft:#fff3cf;
+    --sel:#7b5cd6; --sel-soft:#efe9ff; --ok:#2f8a4f; --ok-soft:#e3f4e8; --err:#c0392b;
+    --btn:#f3ede2; --btn-hi:#ebe3d5; --btn-edge:#d9cfbe; --input:#fffdf9;
+    --c-bg:#f6f1e7; --c-wave:#20a595; --c-grid:#e6ddcc; --c-gridtext:#9a927f; --c-mk:#e9a400; --c-sel:#7b5cd6;
+    --c-ok:#2f8a4f; --c-region:rgba(123,92,214,0.10); --c-gap:rgba(20,137,124,0.55);
+    --c-play:#2b2a33; --c-ret:rgba(43,42,51,0.45); --c-ov-bg:#efe8da; --c-ov-wave:#7cc4ba; }
+  * { box-sizing: border-box; }
+  body { background-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180' shape-rendering='crispEdges'><g fill='%23e9dcc3'><rect x='20' y='20' width='3' height='12'/><rect x='23' y='20' width='4' height='3'/><rect x='15' y='29' width='6' height='5'/><rect x='120' y='40' width='3' height='3'/><rect x='117' y='43' width='9' height='3'/><rect x='120' y='46' width='3' height='3'/><rect x='70' y='110' width='3' height='12'/><rect x='73' y='110' width='3' height='3'/><rect x='76' y='113' width='3' height='3'/><rect x='65' y='119' width='6' height='5'/><rect x='150' y='140' width='3' height='3'/><rect x='147' y='143' width='9' height='3'/><rect x='150' y='146' width='3' height='3'/><rect x='35' y='160' width='4' height='4'/><rect x='160' y='90' width='4' height='4'/></g></svg>"); }
+  h1, h2, h3, .brand b, ol.steps li, button.big, #i-replay, #t-tap, .hero h1 { font-family:Fredoka, ui-rounded, system-ui, sans-serif; letter-spacing:.005em; }
+  body { margin:0; font:15px/1.5 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+  button, .btn { background:var(--btn); color:var(--fg); border:1px solid var(--btn-edge); border-bottom-width:3px; border-radius:12px;
+                 padding:6px 12px; font:inherit; font-weight:600; cursor:pointer; white-space:nowrap; }
+  button:hover:not(:disabled), .btn:hover { background:var(--btn-hi); }
+  button:active:not(:disabled), .btn:active { transform:translateY(1px); border-bottom-width:2px; }
+  button:disabled { opacity:.45; cursor:default; }
+  button.primary, .btn.primary { background:var(--accent); border-color:var(--accent-hi); color:#fff; }
+  button.primary:hover:not(:disabled), .btn.primary:hover { background:var(--accent-hi); }
+  button.good { background:var(--ok); border-color:var(--ok); color:#fff; }
+  button.good:hover:not(:disabled) { background:#256f3f; border-color:#256f3f; }
+  button.big, .btn.big { padding:10px 18px; font-size:16px; }
+  :focus-visible { outline:3px solid var(--sun); outline-offset:2px; }
+  input[type=text], textarea { background:var(--input); color:var(--fg); border:1px solid var(--line); border-radius:10px; padding:7px 10px; font:inherit; }
+  input[type=checkbox] { accent-color:var(--accent); width:16px; height:16px; }
+  .mut { color:var(--mut); }
+  .err { color:var(--err); }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .spacer { flex:1; }
+  kbd { font:12px ui-monospace, monospace; background:var(--btn); border:1px solid var(--btn-edge); border-bottom-width:2px; border-radius:5px; padding:0 5px; }
+
+  header { display:flex; align-items:center; gap:14px 18px; padding:12px 16px; background:var(--panel); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .brand { display:flex; align-items:center; gap:10px; text-decoration:none; color:inherit; }
+  .brand svg { width:36px; height:36px; }
+  .brand b { font-size:19px; letter-spacing:-.01em; display:block; line-height:1.1; }
+  .brand small { color:var(--mut); font-size:12.5px; }
+  #file-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  ol.steps { display:flex; gap:4px; list-style:none; margin:0 0 0 auto; padding:0; flex-wrap:wrap; }
+  ol.steps li { display:flex; align-items:center; gap:7px; padding:4px 11px 4px 5px; border-radius:99px; color:var(--mut); font-size:13.5px; font-weight:600; }
+  ol.steps li .dot { width:22px; height:22px; border-radius:5px; display:grid; place-items:center; font-size:12px; background:var(--btn); }
+  ol.steps li.done { color:var(--ok); } ol.steps li.done .dot { background:var(--ok); color:#fff; }
+  ol.steps li.now { color:var(--fg); background:var(--sun-soft); } ol.steps li.now .dot { background:var(--sun); color:#2b2a33; }
+
+  canvas { display:block; width:100%; }
+  #overview { height:46px; cursor:pointer; border-bottom:1px solid var(--line); }
+  #wave { height:230px; cursor:crosshair; }
+  .transport { padding:9px 16px; border-bottom:1px solid var(--line); background:var(--panel); }
+  #play { min-width:8.5em; }
+  #time { font-variant-numeric:tabular-nums; min-width:14ch; font-weight:600; }
+  label.chk { display:flex; gap:6px; align-items:center; color:var(--mut); font-size:13.5px; }
+
+  main { display:grid; grid-template-columns:minmax(320px, 1fr) minmax(400px, 480px); gap:16px; padding:16px; align-items:start; }
+  @media (max-width: 900px) { main { grid-template-columns:1fr; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:16px; box-shadow:0 1px 0 var(--line), 0 10px 24px -18px rgba(60,45,20,.35); }
+  .card + .card { margin-top:16px; }
+  .card h2 { margin:0 0 10px; font-size:15px; display:flex; align-items:center; gap:9px; }
+  .card h2 .n { width:24px; height:24px; border-radius:6px; background:var(--sun); color:#2b2a33; display:grid; place-items:center; font-size:12.5px; }
+
+  #list { display:flex; flex-direction:column; gap:4px; }
+  #list .track { display:grid; grid-template-columns:28px 64px 1fr 48px 38px 38px; gap:8px; align-items:center; cursor:pointer;
+                 padding:6px 8px 6px 11px; border:1px solid transparent; border-radius:12px; font-weight:500; }
+  #list .track:hover { background:var(--panel2); border-color:var(--line); }
+  #list .track.sel { background:var(--sel-soft); border-color:var(--sel); box-shadow:inset 5px 0 0 var(--sel); }
+  #list .track:focus-visible { outline:3px solid var(--sun); }
+  #list .len { color:var(--mut); font-variant-numeric:tabular-nums; }
+  #list .track button { width:34px; height:34px; padding:0; border-radius:10px; font-size:14px; display:grid; place-items:center; }
+  #list .track button.rok { color:var(--mut); }
+  #list .track button.rok[aria-pressed=true] { background:var(--ok); border-color:#256f3f; color:#fff; }
+  #list .track button.rok[aria-pressed=true]:hover:not(:disabled) { background:#256f3f; }
+  #list .track button.rp.on { background:var(--accent); border-color:var(--accent-hi); color:#fff; }
+  #list .track button.rp.on:hover:not(:disabled) { background:var(--accent-hi); }
+  #list .track button:disabled { opacity:.3; }
+  #list-head { display:flex; align-items:center; gap:10px; margin:-4px 0 10px; }
+  #file-name { font-size:13px; flex:1; min-width:0; }
+  #list .at { font-variant-numeric:tabular-nums; }
+  #list .at.none { color:var(--mut); }
+  #list .ttl { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #list .skip .ttl { text-decoration:line-through; color:var(--mut); }
+  #progress { font-weight:500; font-size:13px; margin-left:auto; }
+
+  #insp .hd { display:flex; align-items:baseline; gap:10px; margin-bottom:6px; }
+  #insp .hd b { font-size:19px; }
+  #badge { margin-left:auto; font-size:12.5px; font-weight:600; padding:2px 10px; border-radius:99px; background:var(--sun-soft); color:#8a6400; }
+  #badge.ok { background:var(--ok-soft); color:var(--ok); }
+  #badge.none { background:var(--btn); color:var(--mut); }
+  #insp label.f { display:block; color:var(--mut); font-size:12.5px; margin:10px 0 4px; }
+  #i-title { width:100%; font-size:16px; font-weight:600; }
+  #i-start { width:9ch; font-size:16px; font-variant-numeric:tabular-nums; }
+  .seg { display:inline-flex; border:1px solid var(--btn-edge); border-radius:12px; overflow:hidden; background:var(--btn); }
+  .seg button { border:0; border-radius:0; background:transparent; padding:6px 11px; }
+  .seg button:active { transform:none; }
+  .seg button[aria-pressed=true], .seg button[aria-pressed=true]:hover:not(:disabled) { background:var(--accent); color:#fff; }
+  .lh { font-family:Fredoka, ui-rounded, system-ui, sans-serif; font-weight:600; margin:0 0 8px; }
+  .lh .mut { font-family:ui-rounded, system-ui, sans-serif; font-weight:500; font-size:13.5px; margin-left:6px; }
+  .listen { background:var(--panel2); border:1px solid var(--line); border-radius:14px; padding:12px; margin-top:12px; }
+  #i-replay, #t-tap { font-size:17px; padding:10px 20px; }
+  #insp .actions { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; align-items:center; }
+  .tip { margin:12px 0 0; font-size:13px; color:var(--mut); }
+  .empty { padding:18px 6px; color:var(--mut); }
+  .drop { border:2px dashed var(--btn-edge); border-radius:16px; padding:22px; text-align:center; background:var(--panel2); }
+  .drop.hot { border-color:var(--accent); background:var(--accent-soft); }
+  textarea { width:100%; height:180px; font:13px ui-monospace, monospace; margin-top:8px; }
+  details summary { cursor:pointer; }
+  #yoto { font-size:13.5px; margin:8px 0; font-weight:500; }
+  #yoto.ok { color:var(--ok); } #yoto.bad { color:var(--err); }
+  #msg { font-size:13.5px; min-height:1.5em; margin:8px 16px 0; }
+  .choice h3 { margin:4px 0 8px; font-size:15px; }
+  .or { text-align:center; color:var(--mut); margin:14px 0 10px; font-weight:600; }
+  #yt-url2 { flex:1; min-width:16ch; font-size:15px; padding:10px 12px; }
+  #busy { position:fixed; inset:0; background:rgba(30,25,15,.45); display:grid; place-items:center; z-index:10; padding:16px; }
+  #busy[hidden] { display:none; }
+  .busy-card { background:var(--panel); border-radius:22px; padding:24px 26px; width:min(460px, 100%); box-shadow:0 20px 50px -20px rgba(0,0,0,.5); text-align:center; }
+  .busy-card h3 { margin:10px 0 14px; font-size:19px; }
+  .bounce svg { width:56px; height:56px; animation:bounce .9s ease-in-out infinite; }
+  @keyframes bounce { 0%,100% { transform:translateY(0) rotate(-4deg); } 50% { transform:translateY(-12px) rotate(4deg); } }
+  #busy-steps { list-style:none; padding:0; margin:0 0 14px; text-align:left; display:grid; gap:7px; }
+  #busy-steps li { display:flex; gap:10px; align-items:center; color:var(--mut); }
+  #busy-steps li .i { width:20px; height:20px; border-radius:6px; display:grid; place-items:center; font-size:12px; background:var(--btn); flex:none; }
+  #busy-steps li.now { color:var(--fg); font-weight:600; }
+  #busy-steps li.now .i { background:var(--sun); animation:pulse 1s ease-in-out infinite; }
+  #busy-steps li.done { color:var(--ok); } #busy-steps li.done .i { background:var(--ok); color:#fff; }
+  @keyframes pulse { 50% { transform:scale(.8); opacity:.6; } }
+  .bar { height:10px; background:var(--btn); border-radius:99px; overflow:hidden; }
+  #busy-bar { height:100%; width:0; background:var(--accent); border-radius:99px; transition:width .4s; }
+  #busy-bar.indet { width:35% !important; animation:slide 1.3s ease-in-out infinite; }
+  @keyframes slide { from { margin-left:-35%; } to { margin-left:100%; } }
+  #busy-note { margin:12px 0 0; font-size:13.5px; min-height:1.4em; }
+  #busy-close { margin-top:14px; }
+  @media (prefers-reduced-motion: reduce) { .bounce svg, #busy-steps li.now .i, #busy-bar.indet { animation:none; } }
+  .art-wrap { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; margin-top:6px; }
+  #art { width:160px; height:254px; border-radius:9px; box-shadow:0 0 0 1px var(--line), 0 8px 18px -10px rgba(0,0,0,.4); cursor:grab; background:var(--panel2); touch-action:none; }
+  #art:active { cursor:grabbing; }
+  .art-tools { flex:1; min-width:200px; display:grid; gap:8px; align-content:start; }
+  .art-tools input[type=range] { width:100%; accent-color:var(--accent); }
+  .card h3.sub { margin:18px 0 4px; font-size:15px; border-top:1px solid var(--line); padding-top:14px; }
+  #print-sheet { display:none; }
+  @media print {
+    @page { margin:12mm; }
+    body { background:#fff; }
+    body > *:not(#print-sheet) { display:none !important; }
+    #print-sheet { display:block; color:#000; font:11pt system-ui, sans-serif; }
+    .pcards { display:flex; gap:12mm; flex-wrap:wrap; }
+    .pc { width:53.98mm; height:85.6mm; outline:0.25mm dashed #888; outline-offset:0; }
+    .pc img { width:100%; height:100%; display:block; }
+    .ruler { margin-top:12mm; }
+    .ruler i { display:block; width:50mm; height:0; border-top:0.4mm solid #000; margin:2mm 0; }
+  }
+  /* before any audio is loaded, show only the two ways to start */
+  body.fresh #overview, body.fresh #wave, body.fresh .transport, body.fresh main > div:last-child, body.fresh #yt,
+  body.fresh #new-card { display:none !important; }
+  body.fresh main { grid-template-columns:minmax(0, 720px); justify-content:center; padding-top:32px; }
+  body.playing .brand svg { animation:bop .45s ease-in-out infinite alternate; }
+  @keyframes bop { from { transform:translateY(0) rotate(-6deg); } to { transform:translateY(-3px) rotate(6deg); } }
+  .brand:hover svg { animation:bop .3s ease-in-out 2 alternate; }
+  .confetti { position:fixed; inset:0; pointer-events:none; z-index:20; }
+  #list .num { display:grid; place-items:center; width:24px; height:24px; border-radius:7px; color:#2b2a33; font-weight:700; font-size:12.5px; }
+  .hero { display:flex; gap:20px; align-items:center; margin:0 0 18px; }
+  .hero h1 { font-size:30px; margin:0 0 4px; line-height:1.15; }
+  .hero p { margin:0; color:var(--mut); font-size:15.5px; }
+  .hero svg { width:92px; height:120px; flex:none; animation:float 3s ease-in-out infinite; }
+  @keyframes float { 50% { transform:translateY(-6px) rotate(-2deg); } }
+  #busy-fun { margin:4px 0 0; font-size:13px; color:var(--accent); font-style:italic; min-height:1.3em; }
+  @media (prefers-reduced-motion: reduce) { body.playing .brand svg, .brand:hover svg, .hero svg { animation:none; } }
+  body { min-height:100vh; display:flex; flex-direction:column; }
+  footer { margin-top:auto; }
+  .howto { position:relative; flex:none; }
+  .howto summary { list-style:none; font-size:14px; }
+  .howto summary::-webkit-details-marker { display:none; }
+  .howto ul { position:absolute; right:0; top:calc(100% + 8px); z-index:5; width:300px; margin:0; padding:12px 14px 12px 30px;
+              background:var(--panel); border:1px solid var(--line); border-radius:14px; box-shadow:0 14px 30px -14px rgba(60,45,20,.45); font-size:13.5px; }
+  .howto li + li { margin-top:4px; }
+  #keys { position:fixed; inset:0; background:rgba(30,25,15,.45); display:grid; place-items:center; z-index:11; padding:16px; }
+  #keys[hidden] { display:none; }
+  .keys-card { background:var(--panel); border-radius:22px; padding:20px 24px; width:min(760px, 100%); max-height:90vh; overflow:auto; box-shadow:0 20px 50px -20px rgba(0,0,0,.5); }
+  .keys-card h3 { margin:0; font-size:20px; }
+  .keys-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:6px 24px; margin-top:8px; }
+  .keys-grid h4 { margin:12px 0 6px; font-family:Fredoka, ui-rounded, system-ui, sans-serif; font-size:15px; }
+  .keys-grid dl { display:grid; grid-template-columns:auto 1fr; gap:6px 12px; margin:0; align-items:center; }
+  .keys-grid dt { white-space:nowrap; } .keys-grid dd { margin:0; font-size:14px; }
+  .keys-card kbd { font-size:12.5px; padding:1px 7px; }
+  #ctx { position:fixed; z-index:12; min-width:230px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:6px;
+         box-shadow:0 14px 30px -12px rgba(60,45,20,.45); }
+  #ctx[hidden] { display:none; }
+  #ctx .at { font-size:12px; color:var(--mut); padding:4px 10px 6px; font-variant-numeric:tabular-nums; }
+  #ctx button { display:block; width:100%; text-align:left; border:0; background:transparent; border-radius:9px; padding:8px 10px; font-weight:600; }
+  #ctx button:hover, #ctx button:focus-visible { background:var(--sun-soft); }
+  footer { padding:6px 16px 22px; color:var(--mut); font-size:12.5px; text-align:center; }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges"><rect width="16" height="16" rx="3" fill="var(--sun)"/><g fill="#2b2a33"><rect x="9" y="2" width="2" height="10"/><rect x="11" y="3" width="2" height="2"/><rect x="12" y="5" width="2" height="2"/><rect x="13" y="7" width="1" height="2"/><rect x="5" y="9" width="5" height="5"/><rect x="4" y="10" width="7" height="3"/></g><g fill="#fff"><rect x="6" y="10" width="1" height="2"/><rect x="8" y="10" width="1" height="2"/></g></svg><span><b>Little Tracks</b><small id="tagline">Turn any MP3 into a Yoto card full of songs.</small></span></a>
+  <ol class="steps" aria-label="Progress">
+    <li id="s1"><span class="dot">1</span>Pick audio</li>
+    <li id="s2"><span class="dot">2</span>List the songs</li>
+    <li id="s3"><span class="dot">3</span>Find each start</li>
+    <li id="s4"><span class="dot">4</span>Make the card</li>
+  </ol>
+  <button id="new-card" title="Start a card from another video or file">＋ New card</button>
+</header>
+
+<canvas id="overview" aria-label="Whole-file overview. Click or drag to move the view."></canvas>
+<canvas id="wave" aria-label="Waveform. Click to move the playhead, drag to scroll, scroll to zoom. Drag a colored line to move where a song starts. Double-click to move the selected song's nearer edge there."></canvas>
+<div class="transport row">
+  <button id="play" title="Space">▶ Play</button>
+  <span id="time">0:00.0 / 0:00.0</span>
+  <div class="seg" role="group" aria-label="Playback speed">
+    <button data-rate="1">1×</button><button data-rate="1.5">1.5×</button><button data-rate="2">2×</button>
+  </div>
+  <button id="zin" title="Zoom in">＋</button>
+  <button id="zout" title="Zoom out">－</button>
+  <button id="zfit" title="Show the whole file">Whole file</button>
+  <span class="spacer"></span>
+  <label class="chk" title="Shade the quiet stretches. Bigger, bolder marks are clearer pauses, which are more likely to be where one song ends and the next begins."><input id="show-gaps" type="checkbox"> Highlight quiet gaps</label>
+  <button id="keys-open" title="Keyboard shortcuts (?)">⌨ Shortcuts</button>
+  <details class="howto">
+    <summary class="btn">Waveform tips</summary>
+    <ul>
+      <li><b>Click</b> to move the playhead</li>
+      <li><b>Scroll</b> to zoom in and out</li>
+      <li><b>Drag</b> to slide along</li>
+      <li><b>Drag a colored line</b> to move where a song starts</li>
+      <li><b>Double-click</b> to move the selected song's nearer edge (start or end) there</li>
+      <li><b>Right-click</b> (or two-finger click) to start or end the selected song right there</li>
+      <li>▲ marks are quiet gaps. With highlighting on, bigger, bolder ones are clearer pauses, often where a song changes. Click a ▲ to hear it. Tick <b>Highlight quiet gaps</b> to make them bold and shade the quiet stretches</li>
+    </ul>
+  </details>
+</div>
+<div id="msg" class="mut" role="status"></div>
+
+<main>
+  <div>
+    <section class="card" id="load-card">
+      <button id="back-to-card" hidden style="margin-bottom:12px">← Back to my current card</button>
+      <div class="hero">
+        <svg viewBox="0 0 23 30" aria-hidden="true" shape-rendering="crispEdges">
+          <rect x="1" y="1" width="21" height="28" rx="2" fill="#fff" stroke="#e0d4bd" stroke-width="1"/>
+          <rect x="3" y="3" width="17" height="17" fill="#6ab7ff"/><rect x="3" y="15" width="17" height="5" fill="#5cc8a8"/>
+          <rect x="15" y="5" width="3" height="3" fill="#ffc93c"/>
+          <g fill="#2b2a33"><rect x="10" y="6" width="2" height="8"/><rect x="12" y="7" width="2" height="2"/><rect x="13" y="9" width="1" height="2"/><rect x="7" y="12" width="4" height="4"/><rect x="6" y="13" width="6" height="2"/></g>
+          <g fill="#fff"><rect x="8" y="13" width="1" height="1"/><rect x="10" y="13" width="1" height="1"/></g>
+          <rect x="4" y="23" width="11" height="2" fill="#e9dcc3"/><rect x="4" y="26" width="7" height="1" fill="#e9dcc3"/>
+          <rect x="17" y="23" width="2" height="2" fill="#ff7eb6"/>
+        </svg>
+        <div><h1>Let's make a card!</h1><p>Turn one long video into songs your little one can skip through, one card at a time.</p></div>
+      </div>
+      <h2><span class="n">1</span>Where's the music coming from?</h2>
+      <div id="yt-big" class="choice" hidden>
+        <h3>From a YouTube video</h3>
+        <form id="yt2" class="row">
+          <input id="yt-url2" type="text" placeholder="Paste a YouTube link here" aria-label="YouTube link">
+          <button class="primary big">Get the songs</button>
+        </form>
+        <p class="tip">We'll download the audio and look for the song list for you: the video's chapters first, then times or song names in its description. If there's no list, you can type one in.</p>
+        <div class="or">or</div>
+      </div>
+      <div class="choice"><h3>From a file on this computer</h3></div>
+      <div class="drop" id="drop">
+        <p>Drop an MP3 here, or</p>
+        <label class="btn primary big">Choose a file…<input id="file2" type="file" accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg" hidden></label>
+        <p class="mut" style="font-size:12.5px;margin-bottom:0">Everything happens in your browser. Your audio is never uploaded.</p>
+      </div>
+    </section>
+
+    <section class="card" id="list-card" hidden>
+      <h2><span class="n">3</span>Songs <span id="progress" class="mut"></span></h2>
+      <div id="list-head"><span id="file-name" class="mut"></span><button id="ok-all" class="good" hidden>✓ Approve all</button></div>
+      <div id="list" role="listbox" aria-label="Tracks"></div>
+      <p class="mut" style="font-size:12.5px;margin:10px 2px 0">Click a song to zoom to its start. ▶ plays it, ✓ marks it as sounding right. <kbd>↑</kbd> <kbd>↓</kbd> move between songs.</p>
+    </section>
+
+    <section class="card" id="paste-card" hidden>
+      <details id="paste">
+        <summary><b>2. List the songs</b> <span class="mut">(one per line, names only or "m:ss Name")</span></summary>
+        <textarea id="text" spellcheck="false" aria-label="Track list" placeholder="Jingle Bells&#10;Up On The Housetop&#10;Deck The Halls&#10;&#10;or with times:&#10;0:00 Jingle Bells&#10;1:10 Up On The Housetop"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button id="import" class="primary">Use this list</button>
+          <button id="export">Fill with current tracks</button>
+          <button id="copy">Copy current tracks</button>
+        </div>
+        <p class="tip">No times? That's fine. You'll tap along while it plays to place each track.</p>
+      </details>
+    </section>
+  </div>
+
+  <div>
+    <section class="card" id="insp">
+      <div id="insp-empty" class="empty">Load an audio file to begin.</div>
+      <div id="insp-body" hidden>
+        <div class="hd"><b id="i-head">Track</b><span id="i-of" class="mut"></span><span id="badge">Not checked</span></div>
+        <input id="i-title" type="text" aria-label="Track title">
+        <label class="chk" style="margin-top:6px"><input id="i-skip" type="checkbox"> Leave this part out of the export (talking, ads, outro)</label>
+
+        <!-- tap mode: track has no start yet -->
+        <div id="tap" class="listen" hidden>
+          <p style="margin:0 0 10px">Play the audio and press <kbd>T</kbd> the moment <b id="t-name"></b> starts.</p>
+          <div class="row">
+            <button id="t-play" class="big">▶ Play</button>
+            <button id="t-tap" class="primary" title="T">📍 It starts now</button>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <button id="t-gap-prev" title="Shift+N">⏮ Previous gap</button>
+            <button id="t-gap" title="N">Next quiet gap ⏭</button>
+            <button id="t-back" title="Shift+←">⏪ Back 5s</button>
+          </div>
+          <p class="tip">The quiet-gap buttons jump to the next (or previous) pause in the audio (often a song change) and plays from just before it. Speed up with 1.5× or 2× above. Taps land 0.25s early to cover reaction time, and you fine-tune every start in the next step.
+            <br><kbd>T</kbd> it starts now · <kbd>N</kbd> next gap · <kbd>Shift</kbd>+<kbd>N</kbd> previous gap · <kbd>Space</kbd> play/stop</p>
+        </div>
+
+        <!-- check mode: track has a start -->
+        <div id="check" hidden>
+          <div class="listen">
+            <div class="lh">Start of this song</div>
+            <div class="row">
+              <button id="i-replay" class="primary" title="R">↺ Replay the start</button>
+              <span class="mut" style="font-size:13px">from</span>
+              <div class="seg" role="group" aria-label="Lead-in before the start">
+                <button data-lead="0">the start</button><button data-lead="1">1s before</button><button data-lead="2">2s before</button><button data-lead="3">3s before</button>
+              </div>
+            </div>
+            <div class="row" style="margin-top:10px">
+              <input id="i-start" type="text" aria-label="Song starts at">
+              <button data-nudge="-1" title="Shift+[">−1s</button>
+              <button data-nudge="-0.1" title="[">−0.1s</button>
+              <button data-nudge="0.1" title="]">+0.1s</button>
+              <button data-nudge="1" title="Shift+]">+1s</button>
+              <button id="i-snap" title="Move to the quietest spot within 2 seconds (S)">Snap to gap</button>
+            </div>
+          </div>
+          <div class="listen">
+            <div class="lh">End of this song <span id="i-end" class="mut"></span></div>
+            <div class="row">
+              <button id="i-hear-end" class="primary" title="Shift+R">▶ Hear the ending</button>
+              <button id="i-end-here" title="E">📍 Song ends here</button>
+              <button id="i-gap-prev" title="Shift+N">⏮ Gap</button>
+              <button id="i-gap-next" title="N">Gap ⏭</button>
+            </div>
+            <div class="row" style="margin-top:10px">
+              <button data-endnudge="-1">−1s</button>
+              <button data-endnudge="-0.1">−0.1s</button>
+              <button data-endnudge="0.1">+0.1s</button>
+              <button data-endnudge="1">+1s</button>
+            </div>
+            <p id="i-end-tip" class="tip" style="margin-top:8px"></p>
+          </div>
+          <label class="chk" style="margin-top:10px"><input id="autoplay" type="checkbox" checked> Play it back automatically after each change</label>
+          <p id="i-len" class="mut" style="margin:8px 0 0;font-size:13px"></p>
+          <div class="actions">
+            <button id="i-ok" class="good big" title="Enter">✓ Sounds right, next song</button>
+            <div class="seg" role="group" aria-label="Zoom">
+              <button id="v-start" aria-pressed="true">Start</button>
+              <button id="v-end" aria-pressed="false">End</button>
+              <button id="v-whole" aria-pressed="false">Whole song</button>
+            </div>
+          </div>
+          <p class="tip">▶ Play and Space work like any player: stop stays where you stopped. Only the replay buttons jump back, so you can hear the same spot again.<br>
+            <kbd>R</kbd> replay start · <kbd>Shift</kbd>+<kbd>R</kbd> hear ending · <kbd>E</kbd> song ends here · <kbd>[</kbd> <kbd>]</kbd> nudge start · <kbd>Enter</kbd> approve · <kbd>?</kbd> all shortcuts</p>
+        </div>
+        <div class="actions"><span class="spacer"></span><button id="i-del">Delete track</button></div>
+      </div>
+    </section>
+
+    <section class="card" id="export-card">
+      <h2><span class="n">4</span>Make the card</h2>
+      <div class="row">
+        <label style="flex:1">Artist (optional)<br><input id="artist" type="text" style="width:100%"></label>
+        <label style="flex:1.4">Card name<br><input id="album" type="text" style="width:100%"></label>
+      </div>
+      <div id="yoto"></div>
+      <div class="row">
+        <button id="save-dir" class="primary big" hidden>Save tracks to a folder…</button>
+        <button id="save-zip" class="big">Download .zip</button>
+      </div>
+      <p class="tip">Files are numbered (01, 02, …) so they stay in order. MP3s are cut without re-encoding, so there's no quality loss. Then in the Yoto app, start a new Make Your Own playlist, add the files, and link it to a card.</p>
+      <h3 class="sub">Card picture <span class="mut" style="font-weight:400">(optional)</span></h3>
+      <div class="art-wrap">
+        <canvas id="art" width="638" height="1011" aria-label="Card picture preview. Drag to move the picture."></canvas>
+        <div class="art-tools">
+          <label class="btn">Choose a picture…<input id="art-file" type="file" accept="image/*" hidden></label>
+          <button id="art-thumb" hidden>Use the video's thumbnail</button>
+          <label class="mut" style="font-size:13px">Zoom <input id="art-zoom" type="range" min="1" max="3" step="0.01" value="1"></label>
+          <p class="tip" style="margin:0">Drag the picture to move it. Slide zoom all the way left to fit the whole picture.</p>
+          <button id="art-png" class="primary">Download for the Yoto app</button>
+          <button id="art-print">Print to cut out…</button>
+          <label class="chk"><input id="art-list" type="checkbox" checked> Also print a song-list card</label>
+        </div>
+      </div>
+      <p class="tip">Yoto cards are credit-card size (54 × 86 mm). The download is 638 × 1011 pixels, the same shape the Yoto app uses for card art. When printing, set Scale to 100% (Actual size) so the cards come out the right size.</p>
+    </section>
+  </div>
+</main>
+
+<div id="ctx" role="menu" hidden></div>
+<div id="keys" hidden role="dialog" aria-modal="true" aria-labelledby="keys-title">
+  <div class="keys-card">
+    <div class="row"><h3 id="keys-title">Keyboard shortcuts</h3><span class="spacer"></span><button id="keys-close" aria-label="Close">✕</button></div>
+    <div class="keys-grid">
+      <section><h4>Playing</h4><dl><dt><kbd>Space</kbd></dt><dd>Play / stop</dd><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Skip back / ahead 1s (hold <kbd>Shift</kbd> for 5s)</dd></dl></section>
+      <section><h4>Finding where a song starts</h4><dl><dt><kbd>R</kbd></dt><dd>Replay the start</dd><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Nudge the start 0.1s (hold <kbd>Shift</kbd> for 1s)</dd><dt><kbd>S</kbd></dt><dd>Snap the start to the quietest spot nearby</dd><dt><kbd>T</kbd></dt><dd>The song starts at the playhead</dd></dl></section>
+      <section><h4>Finding where a song ends</h4><dl><dt><kbd>Shift</kbd>+<kbd>R</kbd></dt><dd>Hear the ending</dd><dt><kbd>E</kbd></dt><dd>The song ends at the playhead</dd></dl></section>
+      <section><h4>Placing songs from a names-only list</h4><dl><dt><kbd>T</kbd></dt><dd>It starts now (moves on to the next song)</dd><dt><kbd>N</kbd></dt><dd>Jump to the next quiet gap</dd><dt><kbd>Shift</kbd>+<kbd>N</kbd></dt><dd>Jump to the previous quiet gap</dd></dl></section>
+      <section><h4>Songs</h4><dl><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Previous / next song</dd><dt><kbd>Enter</kbd></dt><dd>Sounds right, next song</dd><dt><kbd>M</kbd></dt><dd>Add a new song at the playhead (or right-click → Add a new song here)</dd></dl></section>
+      <section><h4>This list</h4><dl><dt><kbd>?</kbd></dt><dd>Show or hide shortcuts</dd><dt><kbd>Esc</kbd></dt><dd>Close</dd></dl></section>
+    </div>
+    <p class="tip">Shortcuts pause while you're typing in a box. Mouse: click the waveform to move the playhead, scroll to zoom, drag a colored line to move a song, and <b>right-click</b> (two-finger click) to start or end the selected song right there.</p>
+  </div>
+</div>
+
+<div id="busy" hidden role="dialog" aria-modal="true" aria-labelledby="busy-title">
+  <div class="busy-card">
+    <div class="bounce"><svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges"><rect width="16" height="16" rx="3" fill="var(--sun)"/><g fill="#2b2a33"><rect x="9" y="2" width="2" height="10"/><rect x="11" y="3" width="2" height="2"/><rect x="12" y="5" width="2" height="2"/><rect x="13" y="7" width="1" height="2"/><rect x="5" y="9" width="5" height="5"/><rect x="4" y="10" width="7" height="3"/></g><g fill="#fff"><rect x="6" y="10" width="1" height="2"/><rect x="8" y="10" width="1" height="2"/></g></svg></div>
+    <h3 id="busy-title">Getting your audio ready</h3>
+    <ol id="busy-steps"></ol>
+    <div class="bar"><div id="busy-bar"></div></div>
+    <p id="busy-note" class="mut" aria-live="polite"></p>
+    <p id="busy-fun" aria-hidden="true"></p>
+    <button id="busy-close" class="big" hidden>Close</button>
+  </div>
+</div>
+
+<div id="print-sheet" aria-hidden="true"></div>
+
+<footer>Made for parents making cards for their kids. Your audio stays on your device. Little Tracks is an independent tool, not affiliated with or endorsed by Yoto. Yoto is a trademark of Yoto Ltd.</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const wave = $('wave'), over = $('overview');
+const SR = 22050;        // decode rate: plenty for listening for song starts, half the memory of 44.1k
+const MIP = 64;          // samples per precomputed min/max bucket, for fast zoomed-out drawing
+const REACTION = 0.25;   // taps land this much earlier to cover reaction time
+let file = null, bytes = null, buf = null, mip = null, gaps = [], dur = 0;
+let tracks = [], sel = null, view = { a: 0, b: 1 }, viewDirty = false, P = null, OV = null, drag = null;
+let starting = false, mode = 'start', lead = 2, audition = null, exported = false, labels = [];
+const dpr = () => window.devicePixelRatio || 1;
+const PAL = ['#ffc93c', '#5cc8a8', '#6ab7ff', '#b48cff', '#ff7eb6', '#ff9f5a', '#8fd16a'];  // one candy colour per track
+const hue = t => PAL[Math.max(0, tracks.indexOf(t)) % PAL.length];
+const tint = (hex, a) => hex + Math.round(a * 255).toString(16).padStart(2, '0');
+let C = {};  // canvas colours, read from the CSS variables
+function readColors() { const cs = getComputedStyle(document.documentElement); for (const k of ['bg','wave','grid','gridtext','mk','sel','ok','region','gap','play','ret','ov-bg','ov-wave']) C[k] = cs.getPropertyValue('--c-' + k).trim(); }
+readColors();
+
+// ---------- player: decoded buffer playback, so seeking is sample-exact (browsers estimate VBR MP3 seeks) ----------
+const player = {
+  ctx: null, buf: null, src: null, t0: 0, from: 0, pos: 0, rate: 1, paused: true,
+  get currentTime() {
+    if (this.paused || !this.ctx) return this.pos;
+    return Math.min(this.buf.duration, this.from + (this.ctx.currentTime - this.t0) * this.rate);
+  },
+  set currentTime(t) {
+    const playing = !this.paused;
+    this._stop();
+    this.pos = Math.max(0, Math.min(this.buf ? this.buf.duration : 0, t));
+    if (playing) { this.paused = true; this.play(); }
+  },
+  play() {
+    if (!this.buf) return;
+    if (!this.paused) this.pos = this.currentTime;
+    this._stop();
+    this.ctx.resume();
+    const s = this.ctx.createBufferSource();
+    s.buffer = this.buf; s.playbackRate.value = this.rate; s.connect(this.ctx.destination);
+    s.onended = () => { if (this.src === s) { this.src = null; this.pos = this.buf.duration; this.paused = true; } };
+    this.from = this.pos; this.t0 = this.ctx.currentTime; s.start(0, this.pos);
+    this.src = s; this.paused = false;
+  },
+  pause() { if (this.paused) return; this.pos = this.currentTime; this._stop(); this.paused = true; },
+  setRate(r) { const playing = !this.paused; this.pause(); this.rate = r; if (playing) this.play(); },
+  _stop() { if (this.src) { const s = this.src; this.src = null; s.onended = null; try { s.stop(); } catch {} } },
+};
+
+// ---------- time & list helpers ----------
+function fmt(t, tenths = true) {
+  t = Math.max(0, t);
+  const whole = !tenths || Math.abs(t - Math.round(t)) < 0.05;
+  t = whole ? Math.round(t) : Math.round(t * 10) / 10;
+  const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60;
+  const ss = whole ? String(s).padStart(2, '0') : s.toFixed(1).padStart(4, '0');
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + ss;
+}
+const clock = t => Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0');
+function parseTime(str) {
+  const parts = String(str).trim().split(':').map(Number);
+  return !parts.length || parts.some(isNaN) ? null : parts.reduce((acc, p) => acc * 60 + p, 0);
+}
+// A time must contain ":" so titles like "12 Days of Christmas" aren't read as 12 seconds.
+function parseList(text) {
+  const out = [];
+  for (let line of text.split('\n')) {
+    line = line.trim();
+    if (!line) continue;
+    const m = line.match(/^(\d{1,2}(?::\d{1,2}){1,2}(?:\.\d+)?)\s*[-–—|.)]?\s*(.*)$/);
+    if (m) out.push({ start: parseTime(m[1]), title: m[2].trim() || 'Untitled', ok: false });
+    else out.push({ start: null, title: line.replace(/^\d+[.)]\s+/, ''), ok: false });
+  }
+  if (out.length && out.every(t => t.start == null)) out[0].start = 0;
+  return out;
+}
+const listText = () => tracks.map(t => (placed(t) ? fmt(t.start) + ' ' : '') + t.title).join('\n') + '\n';
+const placed = t => t.start != null;
+const idx = t => tracks.indexOf(t);
+function prevPlaced(i) { for (let j = i - 1; j >= 0; j--) if (placed(tracks[j])) return tracks[j]; return null; }
+function nextPlaced(i) { for (let j = i + 1; j < tracks.length; j++) if (placed(tracks[j])) return tracks[j]; return null; }
+const trackEnd = t => nextPlaced(idx(t))?.start ?? dur;
+const cue = () => sel && placed(sel) ? Math.max(0, sel.start - lead) : player.currentTime;
+const firstTodo = () => tracks.find(t => !placed(t)) || tracks.find(t => !t.ok) || tracks[0] || null;
+const safe = s => s.replace(/[\\/:*?"<>|\x00-\x1f]+/g, '_').replace(/^[ .]+|[ .]+$/g, '') || 'track';
+function msg(text, err = false) { $('msg').textContent = text; $('msg').className = err ? 'err' : 'mut'; }
+
+// A start can't pass its placed neighbours, so track order always matches the list.
+function setStart(t, v) {
+  const i = idx(t), p = prevPlaced(i), n = nextPlaced(i);
+  t.start = Math.max(p ? p.start + 0.1 : 0, Math.min(n ? n.start - 0.1 : dur, v));
+  t.ok = false; exported = false; save();
+}
+const storeKey = () => file && `little-tracks:${file.name}:${file.size}`;
+function save() { if (storeKey()) localStorage.setItem(storeKey(), JSON.stringify(tracks)); }
+
+// ---------- loading & analysis ----------
+async function loadFile(f, preset = null) {
+  if (!f) return;
+  player.pause();
+  if (!busy.open) busy.show('Opening your file', [['read', 'Reading the file'], ['decode', 'Getting the audio ready to edit'], ['draw', 'Drawing the waveform']]);
+  busy.go('read');
+  try {
+    const ab = await f.arrayBuffer();
+    busy.go('decode', 'This happens on your computer. About 10–20 seconds for an hour of audio.');
+    player.ctx ||= new AudioContext({ sampleRate: SR });
+    const b = await player.ctx.decodeAudioData(ab.slice(0));
+    busy.go('draw');
+    await new Promise(r => setTimeout(r, 50));  // let the panel repaint before the heavy analysis
+    starting = false;
+    file = f; bytes = new Uint8Array(ab); buf = player.buf = b; player.pos = 0; dur = b.duration; exported = false;
+    analyze();
+    $('file-name').textContent = f.name;
+    $('album').value = f.name.replace(/\.[^.]+$/, '');
+    if (preset?.title) $('album').value = preset.title;
+    const saved = localStorage.getItem(storeKey());
+    tracks = saved ? JSON.parse(saved) : preset?.tracks ? parseList(preset.tracks) : [];
+    $('text').value = tracks.length ? listText() : '';
+    sel = null;
+    resize();
+    tracks.length ? select(firstTodo()) : (setView(0, dur), render());
+    const found = { chapters: 'its chapters', 'description-times': 'timestamps in its description', 'description-names': 'song names in its description' }[preset?.source];
+    busy.finish(saved ? `Picked up where you left off: ${tracks.length} songs.`
+      : found ? `Found ${tracks.length} songs ${{ chapters: "in the video's chapters", 'description-times': 'with times in the description', 'description-names': 'listed in the description' }[preset.source]}.`
+      : preset ? "The video doesn't list its songs, so you'll type them in next."
+      : `${fmt(dur)} of audio, ready to go.`);
+    msg(saved ? `Restored the tracks you saved for ${f.name}.`
+      : found ? `Loaded ${tracks.length} tracks from ${found}.` + (tracks.some(t => !placed(t)) ? ' They have no times yet: press Play, then T each time a new track starts.' : ' Now check each start.')
+      : preset ? `Loaded the audio, but the video has no chapters or track list. Paste one below.`
+      : `Loaded ${f.name} (${fmt(dur)}). Next: add your track list.`);
+    if (!saved && preset?.tracks) save();
+  } catch (err) {
+    busy.fail(`We couldn't open ${f.name}. It may not be an audio file, or your browser can't read this kind. An MP3 always works.`);
+    msg(`Couldn't read ${f.name}: ${err.message || err}. Try an MP3.`, true);
+    $('file-name').textContent = file ? file.name : '';
+  }
+}
+for (const id of ['file2']) $(id).onchange = e => { loadFile(e.target.files[0]); e.target.value = ''; };
+addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('hot'); });
+addEventListener('dragleave', () => $('drop').classList.remove('hot'));
+addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('hot'); loadFile(e.dataTransfer.files[0]); });
+
+const ch = () => [buf.getChannelData(0), buf.numberOfChannels > 1 ? buf.getChannelData(1) : buf.getChannelData(0)];
+function analyze() {
+  const [c0, c1] = ch(), n = c0.length, m = Math.ceil(n / MIP), E = MIP * 16;  // E: ~46 ms energy windows
+  const lo = new Float32Array(m), hi = new Float32Array(m), env = new Float32Array(Math.ceil(n / E));
+  for (let j = 0; j < m; j++) {
+    let a = 1, b = -1, s = 0;
+    for (let i = j * MIP, end = Math.min(n, i + MIP); i < end; i++) { const v = (c0[i] + c1[i]) * 0.5; if (v < a) a = v; if (v > b) b = v; s += v * v; }
+    lo[j] = a; hi[j] = b; env[(j / 16) | 0] += s;
+  }
+  for (let k = 0; k < env.length; k++) env[k] = Math.sqrt(env[k] / E);
+  mip = { lo, hi };
+  gaps = findGaps(env, SR / E);
+}
+// Quiet gaps: local energy minima well below the surrounding 16 s, at most one per 1.5 s.
+function findGaps(env, rate) {
+  const L = Math.round(rate), W = Math.round(8 * rate), out = [];
+  for (let k = L; k < env.length - L; k++) {
+    const v = env[k];
+    let isMin = true;
+    for (let j = k - L; j <= k + L && isMin; j++) if (env[j] < v) isMin = false;
+    if (!isMin) continue;
+    const win = Array.from(env.subarray(Math.max(0, k - W), Math.min(env.length, k + W))).sort((a, b) => a - b);
+    const med = win[win.length >> 1], t = (k + 0.5) / rate;
+    if (!(med > 0 && v < med * 0.15)) continue;  // 0.15: tuned on a 55-min kids mix, catches 12/12 song starts
+    let a = k, b = k;  // how long it stays quiet, for drawing the quiet stretch
+    while (a > 0 && env[a - 1] < med * 0.3) a--;
+    while (b < env.length - 1 && env[b + 1] < med * 0.3) b++;
+    const gap = { t, depth: v / med, a: a / rate, b: (b + 1) / rate }, last = out[out.length - 1];
+    if (last && t - last.t < 1.5) { if (gap.depth < last.depth) out[out.length - 1] = gap; }
+    else out.push(gap);
+  }
+  return out;
+}
+function peaks(a, b, n) {
+  n = Math.max(1, Math.round(n));
+  const data = new Float32Array(2 * n), [c0, c1] = ch();
+  const i0 = Math.max(0, a * SR), i1 = Math.min(c0.length, b * SR), spp = (i1 - i0) / n;
+  for (let k = 0; k < n && i1 > i0; k++) {
+    let s = Math.floor(i0 + k * spp), e = Math.max(s + 1, Math.floor(i0 + (k + 1) * spp)), lo = 1, hi = -1;
+    if (spp >= MIP) {
+      s = Math.floor(s / MIP); e = Math.min(mip.lo.length, Math.max(s + 1, Math.floor(e / MIP)));
+      for (let j = s; j < e; j++) { if (mip.lo[j] < lo) lo = mip.lo[j]; if (mip.hi[j] > hi) hi = mip.hi[j]; }
+    } else {
+      for (let i = s; i < e && i < c0.length; i++) { const v = (c0[i] + c1[i]) * 0.5; if (v < lo) lo = v; if (v > hi) hi = v; }
+    }
+    if (hi < lo) lo = hi = 0;
+    data[2 * k] = lo; data[2 * k + 1] = hi;
+  }
+  return { a, b, n, data };
+}
+// Center of the quietest 0.1 s window within t ± radius (ties go to the one closest to t).
+function quietest(t, radius = 2) {
+  const [c0, c1] = ch(), w = Math.floor(0.1 * SR), hop = w >> 2;
+  const a = Math.max(0, Math.floor((t - radius) * SR)), b = Math.min(c0.length, Math.floor((t + radius) * SR));
+  let best = null;
+  for (let i = a; i + w <= b; i += hop) {
+    let e = 0;
+    for (let j = i; j < i + w; j++) { const v = c0[j] + c1[j]; e += v < 0 ? -v : v; }
+    const c = (i + w / 2) / SR, d = Math.abs(c - t);
+    if (!best || e < best.e || (e === best.e && d < best.d)) best = { e, d, c };
+  }
+  return best ? best.c : t;
+}
+
+// ---------- MP3 cutting (frame-accurate, no re-encode), ID3 tags, zip ----------
+function mp3Frames(u8) {
+  const BR1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+  const BR2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+  const SRS = { 3: [44100, 48000, 32000], 2: [22050, 24000, 16000], 0: [11025, 12000, 8000] };
+  const isSync = p => u8[p] === 0xFF && (u8[p + 1] & 0xE0) === 0xE0;
+  let p = 0;
+  if (u8[0] === 0x49 && u8[1] === 0x44 && u8[2] === 0x33)
+    p = 10 + ((u8[6] & 127) << 21 | (u8[7] & 127) << 14 | (u8[8] & 127) << 7 | (u8[9] & 127)) + (u8[5] & 0x10 ? 10 : 0);
+  const offs = [];
+  let sr = 0, spf = 0, delay = 529, first = true, info = null;
+  while (p + 4 <= u8.length) {
+    if (!isSync(p)) { if (u8[p] === 0x54 && u8[p + 1] === 0x41 && u8[p + 2] === 0x47 && u8.length - p === 128) break; p++; continue; }
+    const ver = (u8[p + 1] >> 3) & 3, layer = (u8[p + 1] >> 1) & 3, bri = u8[p + 2] >> 4, sri = (u8[p + 2] >> 2) & 3, pad = (u8[p + 2] >> 1) & 1;
+    if (ver === 1 || layer !== 1 || bri === 0 || bri === 15 || sri === 3) { p++; continue; }
+    const fsr = SRS[ver][sri], br = (ver === 3 ? BR1 : BR2)[bri] * 1000;
+    const len = Math.floor((ver === 3 ? 144 : 72) * br / fsr) + pad;
+    if (p + len > u8.length) break;
+    if (p + len + 2 <= u8.length && !isSync(p + len) && u8[p + len] !== 0x54) { p++; continue; }  // false sync
+    if (first) {
+      first = false; sr = fsr; spf = ver === 3 ? 1152 : 576;
+      const mono = (u8[p + 3] >> 6) === 3, x = p + 4 + (ver === 3 ? (mono ? 17 : 32) : (mono ? 9 : 17));
+      const tag = String.fromCharCode(u8[x], u8[x + 1], u8[x + 2], u8[x + 3]);
+      if (tag === 'Xing' || tag === 'Info') {  // VBR header frame: skip it, read the LAME encoder delay
+        const flags = u8[x + 7];
+        const lame = x + 8 + (flags & 1 ? 4 : 0) + (flags & 2 ? 4 : 0) + (flags & 4 ? 100 : 0) + (flags & 8 ? 4 : 0);
+        if (lame + 24 <= p + len) delay += (u8[lame + 21] << 4) | (u8[lame + 22] >> 4);
+        info = { pos: p, len, x: x - p };
+        p += len; continue;
+      }
+    }
+    offs.push(p); p += len;
+  }
+  return { offs, end: p, sr, spf, delay, info };
+}
+// A fresh Xing header (frame count + byte count) so players show the right length for each VBR track.
+function xing(fr, frames, audioBytes) {
+  if (!fr.info) return new Uint8Array(0);
+  const f = bytes.slice(fr.info.pos, fr.info.pos + fr.info.len), x = fr.info.x, total = fr.info.len + audioBytes;
+  f.fill(0, 4);
+  f.set([0x58, 0x69, 0x6E, 0x67, 0, 0, 0, 3], x);  // "Xing", flags: frames + bytes
+  f.set([frames >>> 24, (frames >>> 16) & 255, (frames >>> 8) & 255, frames & 255], x + 8);
+  f.set([total >>> 24, (total >>> 16) & 255, (total >>> 8) & 255, total & 255], x + 12);
+  return f;
+}
+function id3(fields) {
+  const frames = [];
+  for (const [id, val] of Object.entries(fields)) {
+    if (!val) continue;
+    const body = new Uint8Array(3 + val.length * 2);
+    body.set([1, 0xFF, 0xFE]);  // UTF-16 with BOM
+    for (let i = 0; i < val.length; i++) { const c = val.charCodeAt(i); body[3 + 2 * i] = c & 255; body[4 + 2 * i] = c >> 8; }
+    const h = new Uint8Array(10), n = body.length;
+    h.set([...id].map(c => c.charCodeAt(0))); h.set([n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255], 4);
+    frames.push(h, body);
+  }
+  const size = frames.reduce((s, f) => s + f.length, 0), out = new Uint8Array(10 + size);
+  out.set([0x49, 0x44, 0x33, 3, 0, 0, (size >>> 21) & 127, (size >>> 14) & 127, (size >>> 7) & 127, size & 127]);
+  let o = 10;
+  for (const f of frames) { out.set(f, o); o += f.length; }
+  return out;
+}
+const CRC = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+function crc32(parts) { let c = ~0; for (const p of parts) for (let i = 0; i < p.length; i++) c = CRC[(c ^ p[i]) & 255] ^ (c >>> 8); return ~c >>> 0; }
+function zip(files) {  // stored (no compression): MP3s don't compress anyway
+  const enc = new TextEncoder(), body = [], central = [];
+  let off = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), size = f.parts.reduce((s, p) => s + p.length, 0), crc = crc32(f.parts);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(12, 33, true);
+    h.setUint32(14, crc, true); h.setUint32(18, size, true); h.setUint32(22, size, true); h.setUint16(26, name.length, true);
+    body.push(h, name, ...f.parts);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(14, 33, true);
+    c.setUint32(16, crc, true); c.setUint32(20, size, true); c.setUint32(24, size, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+    central.push(c, name);
+    off += 30 + name.length + size;
+  }
+  const cdSize = central.reduce((s, p) => s + p.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+  e.setUint32(12, cdSize, true); e.setUint32(16, off, true);
+  return new Blob([...body, ...central, e], { type: 'application/zip' });
+}
+function buildFiles() {
+  const fr = mp3Frames(bytes);
+  if (!fr.offs.length || Math.abs(fr.offs.length * fr.spf / fr.sr - dur) > 2)
+    throw new Error("This isn't an MP3 file, so it can't be cut without re-encoding. Convert it to MP3 first.");
+  const keep = tracks.map((t, i) => ({ t, i })).filter(x => !x.t.skip), n = keep.length;
+  if (!n) throw new Error('Every track is marked "leave out".');
+  const album = $('album').value.trim(), artist = $('artist').value.trim();
+  const frameAt = t => Math.max(0, Math.min(fr.offs.length, Math.round((t * fr.sr + fr.delay) / fr.spf)));
+  const files = keep.map(({ t, i }, k) => {
+    const a = frameAt(t.start), b = i + 1 < tracks.length ? frameAt(tracks[i + 1].start) : fr.offs.length;
+    const audio = bytes.subarray(fr.offs[a], b < fr.offs.length ? fr.offs[b] : fr.end);
+    const tag = id3({ TIT2: t.title, TRCK: `${k + 1}/${n}`, TALB: album, TPE1: artist });
+    return { name: `${String(k + 1).padStart(2, '0')} ${safe(t.title)}.mp3`, parts: [tag, xing(fr, Math.min(b, fr.offs.length) - a, audio.length), audio] };
+  });
+  files.push({ name: 'tracklist.txt', parts: [new TextEncoder().encode(listText())] });
+  return files;
+}
+const folderName = () => safe($('album').value.trim() || file.name.replace(/\.[^.]+$/, ''));
+async function exportWith(how) {
+  try {
+    const files = buildFiles();
+    if (how === 'dir') {
+      const root = await showDirectoryPicker({ mode: 'readwrite', id: 'little-tracks' });
+      const dir = await root.getDirectoryHandle(folderName(), { create: true });
+      for (const f of files) {
+        const w = await (await dir.getFileHandle(f.name, { create: true })).createWritable();
+        for (const p of f.parts) await w.write(p);
+        await w.close();
+      }
+      msg(`Saved ${files.length - 1} tracks to the "${folderName()}" folder.`);
+    } else {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(zip(files)); a.download = folderName() + '.zip'; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      msg(`Downloaded ${folderName()}.zip with ${files.length - 1} tracks.`);
+    }
+    exported = true; render(); confetti(160);
+  } catch (err) { if (err.name !== 'AbortError') msg('Export failed: ' + err.message, true); }
+}
+
+// ---------- view ----------
+function setView(a, b) {
+  if (!dur) return;
+  const span = Math.min(dur, Math.max(0.05, b - a));
+  a = Math.min(Math.max(0, a), dur - span);
+  view = { a, b: a + span }; viewDirty = true;
+}
+function zoom(factor, at) {
+  const t = at ?? (view.a + view.b) / 2, span = (view.b - view.a) * factor, f = (t - view.a) / (view.b - view.a);
+  setView(t - f * span, t - f * span + span);
+}
+function focusView() {
+  if (!sel) return;
+  if (!placed(sel)) { const t = player.currentTime; return setView(t - 10, t + 50); }
+  if (mode === 'start') setView(sel.start - 6, sel.start + 6);
+  else if (mode === 'end') setView(trackEnd(sel) - 6, trackEnd(sel) + 6);
+  else { const pad = Math.max(2, (trackEnd(sel) - sel.start) * 0.04); setView(sel.start - pad, trackEnd(sel) + pad); }
+}
+function resize() {
+  for (const c of [wave, over]) { c.width = c.clientWidth * dpr(); c.height = c.clientHeight * dpr(); }
+  if (dur) { OV = peaks(0, dur, over.width); viewDirty = true; }
+}
+addEventListener('resize', resize);
+
+// ---------- playback ----------
+// Play/Space behave like any player. Only a replay ("audition") jumps back to where it began when stopped,
+// and Space right after re-plays it, so you can hear the same spot over and over.
+function seek(t) { player.currentTime = t; audition = null; }
+function play(from) { if (from != null) player.currentTime = from; audition = null; player.play(); }
+function audit(from) { play(from); audition = player.currentTime; }
+function stop() { player.pause(); if (audition != null) player.currentTime = audition; }
+function toggle() {
+  if (!player.paused) return stop();
+  if (audition != null && Math.abs(player.currentTime - audition) < 0.05) audit(audition); else play();
+}
+const endCue = () => Math.max(0, trackEnd(sel) - 4);
+function replay() { if (sel && placed(sel)) audit(cue()); }
+function hearEnd() { if (sel && placed(sel)) audit(endCue()); }
+function park(at = cue()) { player.pause(); player.currentTime = at; audition = null; }
+
+// ---------- selection & editing ----------
+function select(t) {
+  sel = t;
+  if (t && placed(t)) { focusView(); park(); }
+  else if (t) {  // tap mode: keep playing; if stopped, start from the previous track
+    if (player.paused) { const p = prevPlaced(idx(t)); player.currentTime = p ? p.start : 0; }
+    focusView();
+  }
+  render();
+  document.querySelector('#list .sel')?.scrollIntoView({ block: 'nearest' });
+}
+function moved(which = 'start') {
+  if (which === 'end') { if (mode !== 'whole') setView(trackEnd(sel) - 6, trackEnd(sel) + 6); }
+  else if (mode === 'start') focusView();
+  render();
+  if ($('autoplay').checked) which === 'end' ? hearEnd() : replay();
+  else park(which === 'end' ? endCue() : cue());
+}
+// The end of a song is the start of the next one. On the last song, everything after is set aside as "left out".
+function setEnd(v) {
+  if (!sel || !placed(sel)) return;
+  v = Math.max(sel.start + 0.5, Math.min(dur, v));
+  const n = tracks[idx(sel) + 1];
+  if (n) setStart(n, v);
+  else { const rest = { start: null, title: 'The rest (left out)', ok: true, skip: true }; tracks.push(rest); setStart(rest, v); rest.ok = true; }
+  sel.ok = false; save();
+}
+function endHere() {
+  if (!sel || !placed(sel)) return;
+  const last = !tracks[idx(sel) + 1];
+  setEnd(player.currentTime - (player.paused ? 0 : REACTION * player.rate));
+  player.pause();
+  msg(`"${sel.title}" now ends at ${fmt(trackEnd(sel))}.` + (last ? ' Everything after it is left out.' : ''));
+  moved('end');
+}
+function nudgeEnd(d) { if (sel && placed(sel) && tracks[idx(sel) + 1]) { setEnd(trackEnd(sel) + d); moved('end'); } }
+function nudge(d) { if (sel && placed(sel)) { setStart(sel, sel.start + d); moved(); } }
+function snap() {
+  if (!sel || !placed(sel)) return;
+  const before = sel.start;
+  setStart(sel, quietest(sel.start));
+  const d = sel.start - before;
+  msg(Math.abs(d) < 0.05 ? 'Already at the quietest spot.' : `Moved ${d > 0 ? 'later' : 'earlier'} by ${Math.abs(d).toFixed(1)}s to the quietest spot.`);
+  moved();
+}
+// T: the selected (or next unplaced) track starts at the playhead.
+function tap() {
+  if (!dur || !tracks.length) return;
+  const t = sel && !placed(sel) ? sel : sel && player.paused ? sel : tracks.find(x => !placed(x)) || sel;
+  if (!t) return;
+  const wasPlaced = placed(t);
+  setStart(t, player.currentTime - (player.paused ? 0 : REACTION * player.rate));
+  if (wasPlaced) { sel = t; return moved(); }
+  const next = tracks.find(x => !placed(x));
+  if (next) { select(next); msg(`Placed "${t.title}" at ${fmt(t.start)}. Now wait for "${next.title}".`); }
+  else { player.pause(); player.setRate(1); select(firstTodo()); msg('Every track is placed. Now check each start: Replay, nudge, approve.'); }
+}
+// Step through quiet gaps (likely song changes). Remembers the gap you're on so back/forward feel natural.
+let gapAt = -1;
+function jumpGap(dir = 1) {
+  if (!gaps.length) return;
+  const now = player.currentTime, cur = gaps[gapAt];
+  let i;
+  if (cur && now > cur.t - 2 && now < cur.t + 25) i = gapAt + dir;  // still near the last gap we jumped to
+  else if (dir > 0) i = gaps.findIndex(g => g.t > now + 0.1);
+  else i = gaps.findLastIndex(g => g.t < now - 0.1);
+  if (i < 0 || i >= gaps.length) return msg(dir > 0 ? 'No more quiet gaps after this point.' : 'No quiet gaps before this point.');
+  hearGap(i);
+}
+function hearGap(i) {
+  const g = gaps[i];
+  gapAt = i;
+  play(Math.max(0, g.t - 1.5));
+  if (!placed(sel || {})) setView(g.t - 10, g.t + 50);
+  else if (g.t < view.a || g.t > view.b) setView(g.t - 6, g.t + 6);
+}
+const showGaps = () => $('show-gaps').checked;
+$('show-gaps').checked = localStorage.getItem('little-tracks:show-gaps') === '1';
+$('show-gaps').onchange = () => localStorage.setItem('little-tracks:show-gaps', showGaps() ? '1' : '0');
+const gapStrength = g => Math.max(0, Math.min(1, 1 - g.depth / 0.15));  // 1 = deep, clear pause
+function approve() {
+  if (!sel || !placed(sel)) return;
+  sel.ok = true; save();
+  const i = idx(sel), next = tracks.slice(i + 1).find(t => !t.ok) || tracks.find(t => !t.ok);
+  const b = $('i-ok').getBoundingClientRect();
+  if (next) { select(next); confetti(26, b.left + b.width / 2, b.top); msg(`${cheer()} On to "${next.title}".`); }
+  else {
+    player.pause(); render(); confetti(160);
+    msg('Every song is checked. Time to make the card!'); $('export-card').scrollIntoView({ behavior: 'smooth' });
+  }
+}
+function remove() {
+  if (!sel) return;
+  const i = idx(sel);
+  tracks.splice(i, 1); exported = false; save();
+  select(tracks[i] || tracks[i - 1] || null);
+}
+function addTrack(t) {
+  if (!dur) return;
+  const i = tracks.findIndex(x => placed(x) && x.start > t), n = { start: null, title: `Track ${tracks.length + 1}`, ok: false };
+  tracks.splice(i < 0 ? tracks.length : i, 0, n); setStart(n, t);
+  select(n);
+  $('i-title').select();
+}
+
+// ---------- rendering ----------
+function render() {
+  document.body.classList.toggle("fresh", !dur || starting);
+  renderSteps(); renderList(); renderInspector(); yotoCheck();
+  $('load-card').hidden = !!dur && !starting;
+  $('list-card').hidden = $('paste-card').hidden = !dur || starting;
+  $('back-to-card').hidden = !dur;
+  if (dur && !tracks.length) $('paste').open = true;
+}
+function renderSteps() {
+  const done = [!!dur, tracks.length > 0, tracks.length > 0 && tracks.every(t => placed(t) && t.ok), exported], now = done.indexOf(false);
+  done.forEach((d, i) => {
+    const li = $('s' + (i + 1));
+    li.className = d ? 'done' : i === now ? 'now' : '';
+    li.querySelector('.dot').textContent = d ? '✓' : i + 1;
+  });
+}
+function renderList() {
+  const list = $('list'), np = tracks.filter(placed).length, nok = tracks.filter(t => t.ok).length;
+  list.replaceChildren();
+  $('progress').textContent = !tracks.length ? '' : np < tracks.length ? `${np} of ${tracks.length} placed` : `${nok} of ${tracks.length} checked`;
+  $('ok-all').hidden = !tracks.length || np < tracks.length || nok === tracks.length;
+  lastPlaying = undefined;
+  if (!tracks.length) {
+    list.innerHTML = '<div class="empty">No songs yet. Paste your song list below, or right-click the waveform where a song starts.</div>';
+    return;
+  }
+  tracks.forEach((t, i) => {
+    const row = document.createElement('div');
+    row.className = 'track' + (t === sel ? ' sel' : '') + (t.skip ? ' skip' : '');
+    row.tabIndex = 0; row.setAttribute('role', 'option'); row.setAttribute('aria-selected', t === sel);
+    row.innerHTML = `<span class="num" style="background:${PAL[i % PAL.length]}">${i + 1}</span><span class="at${placed(t) ? '' : ' none'}"></span>
+      <span class="ttl"></span><span class="len"></span>
+      <button class="rp" data-i="${i}">▶</button><button class="rok">✓</button>`;
+    row.querySelector('.at').textContent = placed(t) ? fmt(t.start) : '—';
+    row.querySelector('.ttl').textContent = t.title;
+    row.querySelector('.len').textContent = placed(t) && (i + 1 === tracks.length || placed(tracks[i + 1])) ? fmt(trackEnd(t) - t.start, false) : '';
+    const [rp, rok] = row.querySelectorAll('button');
+    rp.disabled = rok.disabled = !placed(t);
+    rp.setAttribute('aria-label', `Play "${t.title}"`); rp.title = placed(t) ? 'Play from just before this song starts' : 'Place this song first';
+    rok.setAttribute('aria-label', `Sounds right: "${t.title}"`); rok.setAttribute('aria-pressed', !!t.ok);
+    rok.title = t.ok ? 'Checked. Click to un-check' : 'Mark as sounding right';
+    rp.onclick = e => {
+      e.stopPropagation();
+      if (playingTrack() === t) return stop();
+      if (sel !== t) select(t);
+      play(cue());
+    };
+    rok.onclick = e => {
+      e.stopPropagation();
+      t.ok = !t.ok; save();
+      if (t.ok) { const r = rok.getBoundingClientRect(); confetti(18, r.left + r.width / 2, r.top); msg(`${cheer()} "${t.title}" is checked.`); }
+      render();
+      if (t.ok && tracks.every(x => x.ok)) { confetti(160); msg('Every song is checked. Time to make the card!'); }
+    };
+    row.onclick = () => select(t);
+    row.onkeydown = e => { if (e.key === 'Enter' && e.target === row) { e.stopPropagation(); select(t); } };
+    list.append(row);
+  });
+}
+// Which song the playhead is in while playing (for the ▶/❚❚ buttons in the list).
+let lastPlaying;
+function playingTrack() {
+  if (player.paused) return null;
+  const now = player.currentTime;
+  if (sel && placed(sel) && now >= cue() - 0.05 && now < trackEnd(sel)) return sel;  // includes the lead-in before its start
+  let hit = null;
+  for (const t of tracks) if (placed(t) && t.start <= now + 0.05) hit = t;
+  return hit;
+}
+function updatePlayButtons() {
+  const pt = playingTrack();
+  if (pt === lastPlaying) return;
+  lastPlaying = pt;
+  document.querySelectorAll('#list .rp').forEach(b => {
+    const on = tracks[+b.dataset.i] === pt;
+    b.classList.toggle('on', on); b.textContent = on ? '❚❚' : '▶';
+  });
+}
+function renderInspector() {
+  $('insp-empty').hidden = !!sel; $('insp-body').hidden = !sel;
+  $('insp-empty').textContent = !dur ? 'Load an audio file to begin.' : tracks.length ? 'Select a track on the left.' : 'Add your track list (step 2).';
+  document.querySelectorAll('[data-rate]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.rate === player.rate));
+  if (!sel) return;
+  const i = idx(sel), isPlaced = placed(sel), next = tracks[i + 1];
+  $('tap').hidden = isPlaced; $('check').hidden = !isPlaced;
+  $('i-head').textContent = `Track ${i + 1}`;
+  $('i-of').textContent = `of ${tracks.length}`;
+  $('badge').textContent = !isPlaced ? 'Not placed' : sel.ok ? '✓ Checked' : 'Not checked';
+  $('badge').className = !isPlaced ? 'none' : sel.ok ? 'ok' : '';
+  if (document.activeElement !== $('i-title')) $('i-title').value = sel.title;
+  $('i-skip').checked = !!sel.skip;
+  $('t-name').textContent = `"${sel.title}"`;
+  if (!isPlaced) return;
+  if (document.activeElement !== $('i-start')) $('i-start').value = fmt(sel.start);
+  $('i-len').textContent = `Length ${fmt(trackEnd(sel) - sel.start, false)}, ends at ${fmt(trackEnd(sel))}` +
+    (next ? `, where track ${i + 2} "${next.title}" starts.` : ' (end of file).');
+  const nx = tracks[i + 1];
+  $('i-end').textContent = `ends at ${fmt(trackEnd(sel))}`;
+  $('i-end-tip').textContent = nx
+    ? `Press ▶ Play (or Space) and hit E the moment the song finishes, or hop between quiet gaps with ⏮ ⏭. That's also where "${nx.title}" starts.`
+    : 'This is the last song. Hit E where it finishes, and everything after it is left out of the card.';
+  document.querySelectorAll('[data-endnudge]').forEach(b => b.disabled = !nx);
+  $('v-end').setAttribute('aria-pressed', mode === 'end');
+  $('v-start').setAttribute('aria-pressed', mode === 'start');
+  $('v-whole').setAttribute('aria-pressed', mode === 'whole');
+  document.querySelectorAll('[data-lead]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.lead === lead));
+}
+
+// ---------- Yoto Make Your Own card limits (support.yotoplay.com) ----------
+const YOTO = { tracks: 100, trackMB: 100, trackMin: 60, cardMB: 500, cardMin: 300 };
+function yotoCheck() {
+  const el = $('yoto'), unplaced = tracks.filter(t => !placed(t)).length;
+  $('save-dir').hidden = !window.showDirectoryPicker;
+  const ready = dur && tracks.length && !unplaced;
+  $('save-dir').disabled = $('save-zip').disabled = !ready;
+  if (!dur || !tracks.length) { el.textContent = ''; return; }
+  if (unplaced) { el.className = 'mut'; el.textContent = `Place all tracks first (${unplaced} to go).`; return; }
+  const keep = tracks.filter(t => !t.skip), len = t => trackEnd(t) - t.start;
+  const bps = bytes.length / dur, total = keep.reduce((s, t) => s + len(t), 0), mb = s => s * bps / 1e6, problems = [];
+  if (keep.length > YOTO.tracks) problems.push(`${keep.length} tracks (max ${YOTO.tracks})`);
+  tracks.forEach((t, i) => {
+    if (t.skip) return;
+    const s = len(t);
+    if (s / 60 > YOTO.trackMin || mb(s) > YOTO.trackMB) problems.push(`track ${i + 1} is ${fmt(s, false)} / ~${mb(s).toFixed(0)} MB (max 60 min, 100 MB)`);
+  });
+  if (total / 60 > YOTO.cardMin || mb(total) > YOTO.cardMB) problems.push(`total ${fmt(total, false)} / ~${mb(total).toFixed(0)} MB (max 5 h, 500 MB)`);
+  const unchecked = tracks.filter(t => !t.ok).length;
+  el.className = problems.length ? 'bad' : 'ok';
+  el.textContent = problems.length ? '✕ Too big for one Yoto card: ' + problems.join('; ')
+    : `✓ Fits on one Yoto card: ${keep.length}/100 tracks, ${fmt(total, false)}, about ${mb(total).toFixed(0)} MB.` + (unchecked ? ` ${unchecked} not checked yet.` : '');
+  if (tracks[0].start > 0.5) el.textContent += ` The first ${fmt(tracks[0].start)} before track 1 is left out.`;
+  if (keep.length < tracks.length) el.textContent += ` ${tracks.length - keep.length} part(s) marked to leave out.`;
+}
+
+// ---------- drawing ----------
+const tx = (t, W) => (t - view.a) / (view.b - view.a) * W;
+const xt = (x, W) => view.a + x / W * (view.b - view.a);
+function drawPeaks(g, p, toX, H, color) {
+  if (!p) return;
+  const step = (p.b - p.a) / p.n, mid = H / 2;
+  g.fillStyle = color;
+  for (let k = 0; k < p.n; k++) {
+    const x = toX(p.a + k * step), w = Math.max(1, toX(p.a + (k + 1) * step) - x);
+    const y0 = mid - p.data[2 * k + 1] * mid * 0.95, y1 = mid - p.data[2 * k] * mid * 0.95;
+    g.fillRect(x, y0, w, Math.max(1, y1 - y0));
+  }
+}
+function drawWave() {
+  const g = wave.getContext('2d'), W = wave.width, H = wave.height, r = dpr();
+  g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+  labels = [];
+  if (!dur) return;
+  tracks.forEach(t => { if (placed(t) && !t.skip) { g.fillStyle = tint(hue(t), t === sel ? 0.22 : 0.09); g.fillRect(tx(t.start, W), 0, tx(trackEnd(t), W) - tx(t.start, W), H); } });
+  const span = view.b - view.a, steps = [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1200];
+  const step = steps.find(s => s / span * W >= 90 * r) || 1800;
+  g.font = `${11 * r}px system-ui`; g.strokeStyle = C.grid; g.lineWidth = 1;
+  for (let t = Math.ceil(view.a / step) * step; t <= view.b; t += step) {
+    const x = Math.round(tx(t, W)) + 0.5;
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+    g.fillStyle = C.gridtext; g.fillText(step < 1 ? clock(t) : fmt(t), x + 3 * r, H - 5 * r);
+  }
+  if (showGaps()) for (const q of gaps) {
+    if (q.b < view.a || q.a > view.b) continue;
+    const x0 = tx(q.a, W), x1 = tx(q.b, W), k = gapStrength(q);
+    const w = Math.max((3 + 5 * k) * r, x1 - x0);
+    g.fillStyle = `rgba(15,116,104,${0.08 + 0.22 * k})`;
+    g.fillRect((x0 + x1) / 2 - w / 2, 0, w, H);
+  }
+  drawPeaks(g, P, t => tx(t, W), H, C.wave);
+  // quiet gaps (likely song changes), as small ticks along the bottom
+  g.fillStyle = C.gap;
+  const hi = showGaps();  // off: small dim marks; on: bold marks sized by how clear the pause is
+  for (const q of gaps) {
+    if (q.t < view.a || q.t > view.b) continue;
+    const x = tx(q.t, W), k = gapStrength(q), sz = (hi ? 5 + 8 * k : 4) * r, base = H - 18 * r;
+    g.globalAlpha = hi ? 0.45 + 0.55 * k : 0.35;
+    g.beginPath(); g.moveTo(x - sz, base); g.lineTo(x + sz, base); g.lineTo(x, base - sz * 1.6); g.closePath();
+    g.fillStyle = '#0f6f64'; g.fill();
+    if (hi) { g.lineWidth = 1.5 * r; g.strokeStyle = '#fff'; g.stroke(); }
+  }
+  g.globalAlpha = 1;
+  if (audition != null) {
+    const x = Math.round(tx(audition, W)) + 0.5;
+    g.save(); g.strokeStyle = C.ret; g.setLineDash([4 * r, 4 * r]); g.lineWidth = r;
+    g.beginPath(); g.moveTo(x, 22 * r); g.lineTo(x, H); g.stroke(); g.restore();
+  }
+  tracks.forEach((t, i) => {
+    if (!placed(t)) return;
+    const x = Math.round(tx(t.start, W));
+    if (x < -300 || x > W + 2) return;
+    const c = hue(t), lw = (t === sel ? 4 : 2) * r;
+    if (t === sel) { g.fillStyle = '#2b2a33'; g.fillRect(x - lw / 2 - r, 0, lw + 2 * r, H); }
+    g.fillStyle = c; g.fillRect(x - lw / 2, 0, lw, H);
+    const n = nextPlaced(i), label = `${t.skip ? '✕ ' : t.ok ? '✓ ' : ''}${i + 1}. ${t.title}${t.skip ? ' (left out)' : ''}`, room = (n ? tx(n.start, W) : W) - x - 2 * r;
+    g.font = `600 ${13 * r}px Fredoka, system-ui`;
+    const w = Math.min(room, g.measureText(label).width + 12 * r), h = 20 * r;
+    if (w < 16 * r) return;
+    g.save(); g.beginPath(); g.rect(x, 0, w, h); g.clip();
+    g.fillRect(x, 0, w, h); if (t === sel) { g.strokeStyle = '#2b2a33'; g.lineWidth = 2 * r; g.strokeRect(x, r, w - r, h - 2 * r); }
+    g.fillStyle = '#2b2a33'; g.fillText(label, x + 6 * r, 14 * r);
+    g.restore();
+    labels.push({ t, x0: x, x1: x + w, y1: h });
+  });
+  g.fillStyle = C.play; g.fillRect(tx(player.currentTime, W) - r, 0, 2 * r, H);
+}
+function drawOverview() {
+  const g = over.getContext('2d'), W = over.width, H = over.height, r = dpr(), ox = t => t / dur * W;
+  g.fillStyle = C['ov-bg']; g.fillRect(0, 0, W, H);
+  if (!dur) return;
+  tracks.forEach(t => { if (placed(t) && !t.skip) { g.fillStyle = tint(hue(t), t === sel ? 0.45 : 0.22); g.fillRect(ox(t.start), 0, ox(trackEnd(t)) - ox(t.start), H); } });
+  drawPeaks(g, OV, ox, H, C['ov-wave']);
+  if (showGaps()) for (const q of gaps) {  // overview: only the clearer pauses, as small ticks along the bottom
+    const k = gapStrength(q);
+    if (k < 0.4) continue;
+    g.fillStyle = `rgba(15,111,100,${0.35 + 0.65 * k})`;
+    g.fillRect(ox(q.t) - r / 2, H * (1 - 0.45 * k), 1.5 * r, H);
+  }
+  tracks.forEach(t => { if (placed(t)) { g.fillStyle = t === sel ? '#2b2a33' : hue(t); g.fillRect(ox(t.start), 0, (t === sel ? 2 : 1) * r, H); } });
+  g.strokeStyle = C.play; g.lineWidth = 1.5 * r;
+  g.strokeRect(ox(view.a), r, Math.max(2 * r, ox(view.b) - ox(view.a)), H - 2 * r);
+  g.fillStyle = C.play; g.fillRect(ox(player.currentTime), 0, r, H);
+}
+function frame() {
+  if (dur) {
+    if (wave.width !== Math.round(wave.clientWidth * dpr())) resize();  // canvases were hidden (0 wide) before the first load
+    if (!player.paused && !drag) {
+      const t = player.currentTime, span = view.b - view.a;
+      if (t > view.b || t < view.a) setView(t - span * 0.1, t + span * 0.9);
+    }
+    if (viewDirty) { viewDirty = false; P = peaks(view.a, view.b, wave.width); }
+  }
+  $('time').textContent = `${clock(player.currentTime)} / ${clock(dur)}`;
+  $('play').textContent = $('t-play').textContent = player.paused ? '▶ Play' : '■ Stop';
+  document.body.classList.toggle('playing', !player.paused);
+  updatePlayButtons();
+  drawWave(); drawOverview();
+  requestAnimationFrame(frame);
+}
+
+// ---------- waveform mouse ----------
+const evX = (e, c) => (e.clientX - c.getBoundingClientRect().left) * dpr();
+const evY = (e, c) => (e.clientY - c.getBoundingClientRect().top) * dpr();
+const hitLabel = (x, y) => labels.find(l => x >= l.x0 && x <= l.x1 && y <= l.y1)?.t;
+const hitLine = x => tracks.find(t => placed(t) && Math.abs(tx(t.start, wave.width) - x) <= 6 * dpr());
+wave.addEventListener('mousemove', e => {
+  if (drag || !dur) return;
+  const x = evX(e, wave);
+  wave.style.cursor = hitLabel(x, evY(e, wave)) ? 'pointer' : hitLine(x) ? 'ew-resize' : 'crosshair';
+});
+wave.addEventListener('mousedown', e => {
+  if (!dur || e.button !== 0) return;
+  const x = evX(e, wave), y = evY(e, wave), t = hitLabel(x, y) || hitLine(x);
+  if (!t && y > wave.height - 34 * dpr()) {  // a gap marker along the bottom
+    const i = gaps.findIndex(q => Math.abs(tx(q.t, wave.width) - x) <= 8 * dpr());
+    if (i >= 0) { hearGap(i); return; }
+  }
+  drag = t ? { kind: 'marker', t, x0: x, moved: false } : { kind: 'pan', x0: x, a0: view.a, b0: view.b, moved: false };
+});
+addEventListener('mousemove', e => {
+  if (!drag) return;
+  const x = evX(e, wave), W = wave.width;
+  if (Math.abs(x - drag.x0) > 3 * dpr()) drag.moved = true;
+  if (!drag.moved) return;
+  if (drag.kind === 'marker') {
+    if (sel !== drag.t) { sel = drag.t; render(); }
+    setStart(drag.t, xt(x, W));
+    $('i-start').value = fmt(drag.t.start);
+  } else {
+    const dt = (x - drag.x0) / W * (drag.b0 - drag.a0);
+    setView(drag.a0 - dt, drag.b0 - dt);
+  }
+});
+addEventListener('mouseup', e => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (d.kind === 'marker') { if (d.moved) { sel = d.t; moved(); } else select(d.t); }
+  else if (!d.moved && e.target === wave) seek(xt(evX(e, wave), wave.width));
+});
+// Double-click marks a boundary of the selected song: whichever edge (start or end) is nearer moves here.
+// A song with no time yet is placed here instead. New songs come from the right-click menu or M.
+wave.addEventListener('dblclick', e => {
+  if (!dur) return;
+  const t = xt(evX(e, wave), wave.width);
+  if (!sel) return addTrack(t);
+  if (!placed(sel)) { seek(t); player.pause(); return tap(); }
+  if (Math.abs(t - sel.start) <= Math.abs(t - trackEnd(sel))) {
+    setStart(sel, t); msg(`"${sel.title}" now starts at ${fmt(sel.start)}.`); moved();
+  } else {
+    setEnd(t); msg(`"${sel.title}" now ends at ${fmt(trackEnd(sel))}.`); moved('end');
+  }
+});
+// Right-click (two-finger click) menu: mark the selected song's start or end right where you point.
+function hideMenu() { $('ctx').hidden = true; }
+function showMenu(cx, cy, t, items) {
+  const m = $('ctx');
+  m.replaceChildren();
+  const head = document.createElement('div'); head.className = 'at'; head.textContent = `At ${clock(t)}`; m.append(head);
+  for (const [label, fn] of items) {
+    const b = document.createElement('button'); b.setAttribute('role', 'menuitem'); b.textContent = label;
+    b.onclick = () => { hideMenu(); fn(); }; m.append(b);
+  }
+  m.hidden = false;
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.min(cx, innerWidth - r.width - 8) + 'px'; m.style.top = Math.min(cy, innerHeight - r.height - 8) + 'px';
+  m.querySelector('button')?.focus();
+}
+wave.addEventListener('contextmenu', e => {
+  if (!dur) return;
+  e.preventDefault(); drag = null;
+  const t = xt(evX(e, wave), wave.width), items = [];
+  if (sel && placed(sel)) {
+    const nx = tracks[idx(sel) + 1];
+    if (t < trackEnd(sel) - 0.5) items.push([`Start "${sel.title}" here`, () => { setStart(sel, t); msg(`"${sel.title}" now starts at ${fmt(sel.start)}.`); moved(); }]);
+    if (t > sel.start + 0.5) items.push([nx ? `End "${sel.title}" here` : `End "${sel.title}" here (leave the rest out)`,
+      () => { setEnd(t); msg(`"${sel.title}" now ends at ${fmt(trackEnd(sel))}.`); moved('end'); }]);
+  } else if (sel) {
+    items.push([`"${sel.title}" starts here`, () => { seek(t); player.pause(); tap(); }]);
+  }
+  items.push(['Add a new song here', () => addTrack(t)]);
+  items.push(['▶ Play from here', () => play(t)]);
+  showMenu(e.clientX, e.clientY, t, items);
+});
+addEventListener('mousedown', e => { if (!$('ctx').hidden && !$('ctx').contains(e.target)) hideMenu(); }, true);
+addEventListener('scroll', hideMenu, true);
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ctx').hidden) { e.preventDefault(); e.stopImmediatePropagation(); hideMenu(); } }, true);
+wave.addEventListener('wheel', e => {
+  if (!dur) return;
+  e.preventDefault();
+  const span = view.b - view.a;
+  if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+    const d = (e.deltaX || e.deltaY) / wave.clientWidth * span;
+    setView(view.a + d, view.b + d);
+  } else zoom(Math.exp(e.deltaY * 0.0025), xt(evX(e, wave), wave.width));
+}, { passive: false });
+function overviewMove(e) {
+  const t = (e.clientX - over.getBoundingClientRect().left) / over.clientWidth * dur, span = view.b - view.a;
+  setView(t - span / 2, t + span / 2);
+}
+over.addEventListener('mousedown', e => {
+  if (!dur) return;
+  overviewMove(e);
+  const mv = ev => overviewMove(ev), up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); };
+  addEventListener('mousemove', mv); addEventListener('mouseup', up);
+});
+
+// ---------- controls ----------
+$('play').onclick = $('t-play').onclick = toggle;
+$('zin').onclick = () => zoom(0.5);
+$('zout').onclick = () => zoom(2);
+$('zfit').onclick = () => setView(0, dur);
+document.querySelectorAll('[data-rate]').forEach(b => b.onclick = () => { player.setRate(+b.dataset.rate); renderInspector(); });
+document.querySelectorAll('[data-nudge]').forEach(b => b.onclick = () => nudge(+b.dataset.nudge));
+document.querySelectorAll('[data-lead]').forEach(b => b.onclick = () => { lead = +b.dataset.lead; renderInspector(); replay(); });
+$('t-tap').onclick = tap;
+$('t-gap').onclick = () => jumpGap(1);
+$('t-gap-prev').onclick = () => jumpGap(-1);
+$('i-gap-next').onclick = () => jumpGap(1);
+$('i-gap-prev').onclick = () => jumpGap(-1);
+$('t-back').onclick = () => seek(player.currentTime - 5);
+$('i-replay').onclick = replay;
+$('i-hear-end').onclick = hearEnd;
+$('i-end-here').onclick = endHere;
+document.querySelectorAll('[data-endnudge]').forEach(b => b.onclick = () => nudgeEnd(+b.dataset.endnudge));
+$('v-end').onclick = () => { mode = 'end'; focusView(); render(); };
+$('i-snap').onclick = snap;
+$('i-ok').onclick = approve;
+$('i-del').onclick = remove;
+$('v-start').onclick = () => { mode = 'start'; focusView(); render(); };
+$('v-whole').onclick = () => { mode = 'whole'; focusView(); render(); };
+$('i-title').oninput = () => { if (sel) { sel.title = $('i-title').value; exported = false; save(); renderList(); } };
+$('i-start').onchange = () => {
+  if (!sel) return;
+  const v = parseTime($('i-start').value);
+  if (v == null || v < 0 || v > dur) { msg(`"${$('i-start').value}" isn't a time in this file. Use m:ss, like 2:40.5.`, true); $('i-start').value = fmt(sel.start); return; }
+  setStart(sel, v); moved();
+};
+$('import').onclick = () => {
+  const list = parseList($('text').value).filter(t => !placed(t) || t.start <= dur);
+  if (!list.length) return msg('That list is empty.', true);
+  tracks = list; exported = false; save();
+  $('paste').open = false;
+  const unplaced = tracks.filter(t => !placed(t)).length;
+  select(firstTodo());
+  msg(unplaced ? `Added ${tracks.length} tracks. Track 1 starts at 0:00. Press Play, then T each time a new track starts.`
+               : `Added ${tracks.length} tracks. Now check each start.`);
+};
+$('export').onclick = () => { $('text').value = listText(); };
+$('copy').onclick = async () => { await navigator.clipboard.writeText(listText()); msg('Track list copied.'); };
+$('i-skip').onchange = () => { if (sel) { sel.skip = $('i-skip').checked; exported = false; save(); render(); } };
+$('save-dir').onclick = () => exportWith('dir');
+
+// Local helper (helper.py) adds YouTube download; only probe for it when running on this computer.
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) fetch('/api/helper').then(r => r.ok ? r.json() : null).then(j => { if (j?.youtube) { $('yt-big').hidden = false; $('tagline').textContent = 'Turn any YouTube video into a Yoto card full of songs.'; document.title = 'Little Tracks: turn any YouTube video into a Yoto card full of songs'; } }).catch(() => {});
+async function fromYouTube(url) {
+  url = url.trim();
+  if (!url) return;
+  player.pause();
+  busy.show('Getting the songs from YouTube', [
+    ['download', 'Downloading the audio from YouTube'], ['convert', 'Turning it into an MP3'],
+    ['tracks', 'Looking for the song list (chapters, then the description)'],
+    ['decode', 'Getting the audio ready to edit'], ['draw', 'Drawing the waveform']]);
+  busy.go('download', 'Long videos can take a minute or two.');
+  try {
+    const r = await fetch('/api/youtube', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
+    let j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    const id = j.job;
+    for (;;) {
+      await new Promise(res => setTimeout(res, 600));
+      j = await (await fetch('/api/job/' + id)).json();
+      if (j.stage === 'error') throw new Error(j.error);
+      if (j.stage === 'done') break;
+      busy.go(j.stage);
+      if (j.stage === 'download') busy.pct(j.pct);
+    }
+    busy.go('decode', 'Almost there…');
+    const blob = await (await fetch(j.result.audio)).blob();
+    await loadFile(new File([blob], safe(j.result.title) + '.mp3', { type: 'audio/mpeg' }), j.result);
+    thumbUrl = j.result.thumb || null;
+    $('art-thumb').hidden = !thumbUrl;
+    if (thumbUrl && !art.img) setArt(thumbUrl);
+    $('yt-url2').value = '';
+  } catch (err) {
+    busy.fail(/link/i.test(err.message) ? err.message : `YouTube didn't give us the audio. Check the link and try again. (${err.message})`);
+  }
+}
+$('yt2').onsubmit = e => { e.preventDefault(); fromYouTube($('yt-url2').value); };
+
+// ---------- personality ----------
+const FUN = ['Warming up the kazoo…', 'Untangling the headphone cords…', 'Counting the jingle bells…', 'Teaching the waveform to wiggle…',
+  'Finding the comfiest spot on the couch…', 'Tuning the tiny ukulele…', 'Feeding the hamster that powers this…', 'Practicing our jazz hands…'];
+const CHEERS = ['Nailed it!', 'Right on the beat.', 'Ooh, smooth start.', 'Perfect.', 'Chef\'s kiss.', 'Sounds great!', 'Music to our ears.'];
+const cheer = () => CHEERS[Math.random() * CHEERS.length | 0];
+function confetti(n = 60, ox = innerWidth / 2, oy = innerHeight / 3) {  // chunky pixel confetti
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  c.className = 'confetti'; c.width = innerWidth; c.height = innerHeight; document.body.append(c);
+  const big = n > 60, ps = Array.from({ length: n }, () => ({
+    x: ox, y: oy, vx: (Math.random() - 0.5) * (big ? 22 : 10), vy: -Math.random() * (big ? 18 : 9) - 3,
+    s: 5 + (Math.random() * 6 | 0), c: PAL[Math.random() * PAL.length | 0] }));
+  let f = 0;
+  (function step() {
+    g.clearRect(0, 0, c.width, c.height);
+    for (const q of ps) { q.vy += 0.45; q.x += q.vx; q.y += q.vy; q.vx *= 0.985; g.fillStyle = q.c; g.fillRect(q.x | 0, q.y | 0, q.s, q.s); }
+    if (++f < (big ? 120 : 60)) requestAnimationFrame(step); else c.remove();
+  })();
+}
+
+// ---------- busy panel: friendly, animated progress for slow steps ----------
+const busy = {
+  open: false, steps: [], at: -1,
+  show(title, steps) {
+    this.open = true; this.steps = steps; this.at = -1;
+    $('busy-title').textContent = title; $('busy-note').textContent = ''; $('busy-close').hidden = true;
+    $('busy').hidden = false; this.draw(); this.pct(null);
+    let k = Math.random() * FUN.length | 0; $('busy-fun').textContent = FUN[k];
+    clearInterval(this.timer); this.timer = setInterval(() => $('busy-fun').textContent = FUN[++k % FUN.length], 2600);
+  },
+  go(key, note) {
+    const i = this.steps.findIndex(s => s[0] === key);
+    if (!this.open || i < 0 || i === this.at) return;
+    this.at = i; this.draw(); this.pct(null);
+    $('busy-note').textContent = note || '';
+  },
+  pct(v) { const b = $('busy-bar'); b.classList.toggle('indet', v == null); if (v != null) b.style.width = Math.max(3, v) + '%'; },
+  draw() {
+    $('busy-steps').replaceChildren(...this.steps.map(([, label], k) => {
+      const li = document.createElement('li');
+      li.className = k < this.at ? 'done' : k === this.at ? 'now' : '';
+      li.innerHTML = `<span class="i">${k < this.at ? '✓' : ''}</span><span></span>`;
+      li.lastChild.textContent = label;
+      return li;
+    }));
+  },
+  finish(note) {
+    this.at = this.steps.length; this.draw(); this.pct(100);
+    clearInterval(this.timer); $('busy-fun').textContent = '';
+    $('busy-title').textContent = 'All set!'; $('busy-note').textContent = note;
+    setTimeout(() => this.hide(), 1600);
+  },
+  fail(note) {
+    clearInterval(this.timer); $('busy-fun').textContent = '';
+    $('busy-title').textContent = 'Oops, something went wrong'; $('busy-note').textContent = note;
+    $('busy-bar').classList.remove('indet'); $('busy-bar').style.width = '0';
+    $('busy-close').hidden = false; $('busy-close').focus();
+  },
+  hide() { this.open = false; $('busy').hidden = true; },
+};
+$('busy-close').onclick = () => busy.hide();
+$('new-card').onclick = () => { player.pause(); starting = true; render(); scrollTo(0, 0); };
+$('back-to-card').onclick = () => { starting = false; render(); };
+$('ok-all').onclick = () => {
+  tracks.forEach(t => { if (placed(t)) t.ok = true; }); save(); render();
+  confetti(160); msg('Every song is checked. Time to make the card!');
+  $('export-card').scrollIntoView({ behavior: 'smooth' });
+};
+$('save-zip').onclick = () => exportWith('zip');
+
+// ---------- card picture: 638×1011 (credit-card shape, what the Yoto app uses) ----------
+const CARD_W = 638, CARD_H = 1011;
+const art = { img: null, x: 0.5, y: 0.5, zoom: 1 };
+let thumbUrl = null;
+function setArt(src) {
+  const img = new Image();
+  img.onload = () => {
+    Object.assign(art, { img, x: 0.5, y: 0.5, zoom: 1 });
+    // slider runs from "whole picture fits" up to 3× past "fills the card"
+    const fit = Math.min(CARD_W / img.width, CARD_H / img.height) / Math.max(CARD_W / img.width, CARD_H / img.height);
+    $('art-zoom').min = Math.min(1, fit).toFixed(3); $('art-zoom').value = 1; drawArt();
+  };
+  img.onerror = () => msg("That picture couldn't be opened. Try a JPG or PNG.", true);
+  img.src = src;
+}
+function paintArt(g) {
+  const cs = getComputedStyle(document.documentElement);
+  g.fillStyle = cs.getPropertyValue('--panel2').trim(); g.fillRect(0, 0, CARD_W, CARD_H);
+  if (!art.img) {
+    g.fillStyle = cs.getPropertyValue('--mut').trim(); g.textAlign = 'center';
+    g.font = '600 44px ui-rounded, system-ui, sans-serif'; g.fillText('Your picture', CARD_W / 2, CARD_H / 2 - 10);
+    g.font = '32px ui-rounded, system-ui, sans-serif'; g.fillText('goes here', CARD_W / 2, CARD_H / 2 + 40);
+    return;
+  }
+  const { img } = art, cover = Math.max(CARD_W / img.width, CARD_H / img.height), sc = cover * art.zoom, w = img.width * sc, h = img.height * sc;
+  if (w < CARD_W || h < CARD_H) {  // zoomed out past the edges: fill behind with a soft, blurred copy
+    g.save(); g.filter = 'blur(28px) brightness(0.9)';
+    g.drawImage(img, (CARD_W - img.width * cover * 1.15) / 2, (CARD_H - img.height * cover * 1.15) / 2, img.width * cover * 1.15, img.height * cover * 1.15);
+    g.restore();
+  }
+  g.drawImage(img, (CARD_W - w) * art.x, (CARD_H - h) * art.y, w, h);
+}
+function drawArt() { paintArt($('art').getContext('2d')); }
+function listCard() {  // a printable back-of-card song list
+  const c = document.createElement('canvas'); c.width = CARD_W; c.height = CARD_H;
+  const g = c.getContext('2d'), keep = tracks.filter(t => !t.skip), title = $('album').value.trim() || 'My card';
+  g.fillStyle = '#fffaf0'; g.fillRect(0, 0, CARD_W, CARD_H);
+  g.fillStyle = '#f5b301'; g.fillRect(0, 0, CARD_W, 18);
+  g.fillStyle = '#2b2a33'; g.textBaseline = 'top';
+  let size = 46;  // shrinks until the list fits
+  const fit = () => { g.font = `600 ${size}px ui-rounded, system-ui, sans-serif`; return 150 + keep.length * size * 1.45 <= CARD_H - 50; };
+  while (!fit() && size > 14) size -= 1;
+  g.font = '700 40px ui-rounded, system-ui, sans-serif';
+  const words = title.split(' '), lines = [''];
+  for (const w of words) { const t = (lines[lines.length - 1] + ' ' + w).trim(); if (g.measureText(t).width > CARD_W - 80 && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = t; }
+  lines.slice(0, 2).forEach((l, i) => g.fillText(l, 40, 48 + i * 46));
+  g.font = `500 ${size}px ui-rounded, system-ui, sans-serif`;
+  keep.forEach((t, i) => {
+    const y = 160 + i * size * 1.45;
+    g.fillStyle = PAL[i % PAL.length]; g.fillRect(36, y - size * 0.08, size * 1.25, size * 1.1);
+    g.fillStyle = '#2b2a33'; g.fillText(String(i + 1), 40 + (i < 9 ? size * 0.3 : 0), y);
+    g.fillStyle = '#2b2a33';
+    let s2 = t.title; while (g.measureText(s2).width > CARD_W - 130 && s2.length > 3) s2 = s2.slice(0, -2) + '…';
+    g.fillText(s2, 40 + size * 1.6, y);
+  });
+  return c;
+}
+function cardCanvas() { const c = document.createElement('canvas'); c.width = CARD_W; c.height = CARD_H; paintArt(c.getContext('2d')); return c; }
+$('art-file').onchange = e => { const f = e.target.files[0]; if (f) setArt(URL.createObjectURL(f)); e.target.value = ''; };
+$('art-thumb').onclick = () => thumbUrl && setArt(thumbUrl);
+$('art-zoom').oninput = () => { art.zoom = +$('art-zoom').value; drawArt(); };
+{
+  let d = null;
+  $('art').addEventListener('pointerdown', e => { if (art.img) { d = { x: e.clientX, y: e.clientY, ax: art.x, ay: art.y }; $('art').setPointerCapture(e.pointerId); } });
+  $('art').addEventListener('pointermove', e => {
+    if (!d) return;
+    const r = $('art').getBoundingClientRect(), k = CARD_W / r.width, { img } = art;
+    const sc = Math.max(CARD_W / img.width, CARD_H / img.height) * art.zoom, ex = CARD_W - img.width * sc, ey = CARD_H - img.height * sc;
+    if (Math.abs(ex) > 1) art.x = Math.min(1, Math.max(0, d.ax + (e.clientX - d.x) * k / ex));
+    if (Math.abs(ey) > 1) art.y = Math.min(1, Math.max(0, d.ay + (e.clientY - d.y) * k / ey));
+    drawArt();
+  });
+  $('art').addEventListener('pointerup', () => d = null);
+}
+$('art-png').onclick = () => {
+  if (!art.img) return msg('Choose a picture first.', true);
+  cardCanvas().toBlob(b => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = `${file ? folderName() : 'card'} card.png`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    msg('Saved the card picture. In the Yoto app, add it as the card art for this playlist.');
+  }, 'image/png');
+};
+$('art-print').onclick = () => {
+  const cards = [];
+  if (art.img) cards.push(cardCanvas());
+  if ($('art-list').checked && tracks.length) cards.push(listCard());
+  if (!cards.length) return msg('Choose a picture or add songs first.', true);
+  const sheet = $('print-sheet');
+  sheet.innerHTML = '<div class="pcards"></div><div class="ruler">Check: this line should measure 5 cm (about 2 inches). If it doesn\'t, print again with Scale set to 100%.<i></i>Cut along the dashed lines.</div>';
+  for (const c of cards) { const d = document.createElement('div'); d.className = 'pc'; const im = new Image(); im.src = c.toDataURL('image/png'); im.alt = ''; d.append(im); sheet.firstChild.append(d); }
+  setTimeout(() => print(), 100);
+};
+drawArt();
+
+addEventListener('click', e => { const d = document.querySelector('.howto'); if (d.open && !d.contains(e.target)) d.open = false; });
+const keysOpen = on => { $('keys').hidden = !on; if (on) $('keys-close').focus(); };
+$('keys-open').onclick = () => keysOpen(true);
+$('keys-close').onclick = () => keysOpen(false);
+$('keys').onclick = e => { if (e.target === $('keys')) keysOpen(false); };
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('keys').hidden) { e.preventDefault(); return keysOpen(false); }
+  if (e.key === '?' && !e.target.matches?.('input[type=text], textarea')) { e.preventDefault(); return keysOpen($('keys').hidden); }
+  if (!$('keys').hidden) return;
+});
+addEventListener('keydown', e => {
+  if (!$('keys').hidden) return;
+  if (e.target.matches('input[type=text], textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+  const i = sel ? idx(sel) : -1, step = e.shiftKey ? 1 : 0.1;
+  const keys = {
+    ' ': toggle, 'r': () => e.shiftKey ? hearEnd() : replay(), 'p': replay, 't': tap, 'n': () => jumpGap(e.shiftKey ? -1 : 1), 'e': endHere,
+    'ArrowDown': () => tracks.length && select(tracks[Math.min(tracks.length - 1, i + 1)]),
+    'ArrowUp': () => tracks.length && select(tracks[Math.max(0, i - 1)]),
+    'Enter': approve, 's': snap,
+    '[': () => nudge(-step), '{': () => nudge(-1),
+    ']': () => nudge(step), '}': () => nudge(1),
+    'm': () => addTrack(player.currentTime),
+    'ArrowLeft': () => seek(player.currentTime - (e.shiftKey ? 5 : 1)),
+    'ArrowRight': () => seek(player.currentTime + (e.shiftKey ? 5 : 1)),
+  };
+  const fn = keys[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  if (fn && dur) { e.preventDefault(); e.target.blur?.(); fn(); }
+});
+
+render();
+resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

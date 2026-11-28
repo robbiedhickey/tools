@@ -11,6 +11,7 @@ Live site: https://tools.robbiehickey.com
 | 1001 Albums Kongsole | [`1001-albums/`](1001-albums/) | Companion dashboard for 1001albumsgenerator.com groups, including album links, backlog views, group stats, favorites, and push-notification support. |
 | Chord Progressions | [`chord-progressions.html`](chord-progressions.html) | EP-133 scale and chord voicing reference with audio playback and arpeggio modes. |
 | Pattern Lab | [`drum-patterns.html`](drum-patterns.html) | Interactive drum-pattern explorer with 160+ patterns from Pocket Operations. |
+| Little Tracks | [`little-tracks/`](little-tracks/) | For parents: split a long MP3 into numbered tracks for a Yoto Make Your Own card. Waveform editor, tap-along placement for names-only track lists, frame-accurate MP3 cuts with no re-encoding, all in the browser. |
 | Dankcoin Capital Recovery Services | [`dankcoin-capital-recovery-services.html`](dankcoin-capital-recovery-services.html) | Static microsite/utility. |
 
 ## Repository layout
