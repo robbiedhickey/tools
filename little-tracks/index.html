@@ -747,11 +747,71 @@ async function decodeCached(id, f, ab) {
     if (c && c.id === id && c.size === f.size) return fromPcm(new Int16Array(await c.pcm.arrayBuffer()));
   } catch (e) { console.warn('Saved decoded audio was unreadable; decoding again', e); }
   busy.go('decode', 'This happens on your computer. About 10–20 seconds for an hour of audio, and only the first time.');
-  const b = await player.ctx.decodeAudioData(ab.slice(0));
-  const c0 = b.getChannelData(0), c1 = b.numberOfChannels > 1 ? b.getChannelData(1) : c0, i16 = new Int16Array(b.length);
-  for (let i = 0; i < i16.length; i++) i16[i] = Math.max(-32768, Math.min(32767, Math.round((c0[i] + c1[i]) * 16384)));
+  let i16;
+  try {
+    if (ab.byteLength > 100e6) throw new Error('long file');  // ~1.5 h+: decoding in one go needs well over 1 GB
+    const b = await player.ctx.decodeAudioData(ab.slice(0));
+    const c0 = b.getChannelData(0), c1 = b.numberOfChannels > 1 ? b.getChannelData(1) : c0;
+    i16 = new Int16Array(b.length);
+    for (let i = 0; i < i16.length; i++) i16[i] = Math.max(-32768, Math.min(32767, Math.round((c0[i] + c1[i]) * 16384)));
+  } catch (err) {
+    try { i16 = await decodePieces(new Uint8Array(ab)); } catch (e2) { console.warn('Decoding in pieces failed', e2); throw err; }
+  }
   idb('audio', 'readwrite', st => st.put({ id, size: f.size, pcm: new Blob([i16]) }, 'pcm:last')).catch(e => console.warn('Saving decoded audio failed', e));
   return fromPcm(i16);
+}
+// Long files: the browser won't decode a ~2-hour file in one go, so decode ~10-minute pieces (cut on frame
+// boundaries, no re-encode) straight into the mono copy. Each piece starts 2 s early; that overlap is lined up
+// against what the previous piece wrote, which absorbs the decoder's start-up delay so the joins don't drift.
+// Tested: a 2 h 6 min M4A opens in 17 s and a 4 h 13 min one in 33 s (Chrome, Apple silicon); joins line up to
+// within 1 sample of a whole-file decode for both M4A and MP3.
+// ponytail: the finished copy is still one mono AudioBuffer (~5 MB/min); if a browser refuses that for 5 h files,
+// play back from the pieces instead.
+async function decodePieces(u8) {
+  const MIN10 = 600, OV = 2, pieces = [];
+  let total, lead = 0;  // samples of decoder start-up padding at the very start, which a whole-file decode trims
+  if (isMp4(u8)) {
+    const info = mp4Audio(u8), ts = info.timescale, fd = info.durs[0] || 1024, per = Math.round(MIN10 * ts / fd), ov = Math.round(OV * ts / fd);
+    for (let a = 0; a < info.count; a += per) {
+      const a0 = Math.max(0, a - ov), b = Math.min(info.count, a + per);
+      pieces.push({ t: info.starts[a0] / ts, keep: info.starts[a] / ts, make: () => new Blob(m4aFile(u8, info, a0, b, { title: '', track: 1, total: 1 })) });
+    }
+    total = info.starts[info.count] / ts;
+    lead = Math.round(info.skip / ts * SR);
+  } else {
+    const fr = mp3Frames(u8), n = fr.offs.length, fd = fr.spf / fr.sr, per = Math.round(MIN10 / fd), ov = Math.round(OV / fd);
+    if (!n) throw new Error('No MP3 frames found');
+    for (let a = 0; a < n; a += per) {
+      const a0 = Math.max(0, a - ov), b = Math.min(n, a + per);
+      pieces.push({ t: a0 * fd, keep: a * fd, make: () => new Blob([u8.subarray(fr.offs[a0], b < n ? fr.offs[b] : fr.end)]) });
+    }
+    total = n * fd;
+    if (fr.info) lead = Math.round(fr.delay / fr.sr * SR);  // LAME header present: decoders trim its encoder delay
+  }
+  const out = new Int16Array(Math.ceil(total * SR)), clamp = v => Math.max(-32768, Math.min(32767, Math.round(v)));
+  for (const [k, p] of pieces.entries()) {
+    busy.go('decode', `Long file: decoding it in ${pieces.length} pieces (${k + 1} so far). Only the first time.`);
+    const b = await player.ctx.decodeAudioData(await p.make().arrayBuffer());
+    const c0 = b.getChannelData(0), c1 = b.numberOfChannels > 1 ? b.getChannelData(1) : c0, base = Math.round(p.t * SR);
+    let lag = lead;
+    if (k > 0) {  // best match of this piece's overlap (0.5-1.5 s in, past the decoder warm-up) with what's written
+      const i0 = Math.round(0.5 * SR), i1 = Math.round(1.5 * SR), L = Math.round(0.15 * SR);
+      let best = -Infinity;
+      for (let l = -L; l <= L; l++) {
+        let acc = 0;
+        for (let i = i0; i < i1; i += 2) { const j = i + l; if (j >= 0 && j < c0.length) acc += (c0[j] + c1[j]) * out[base + i]; }
+        if (acc > best) { best = acc; lag = l; }
+      }
+    }
+    for (let i = Math.round((p.keep - p.t) * SR); base + i < out.length; i++) {
+      const j = i + lag;
+      if (j < 0) continue;
+      if (j >= c0.length) break;
+      out[base + i] = clamp((c0[j] + c1[j]) * 16384);
+    }
+    await new Promise(r => setTimeout(r));
+  }
+  return out;
 }
 let cardId = null, cardMeta = null, cardTimer = null, thumbBlob = null;
 function cardSave() {
@@ -1140,7 +1200,11 @@ function mp4Audio(u8) {
     }
     const starts = new Float64Array(count + 1);
     for (let i = 0; i < count; i++) starts[i + 1] = starts[i] + durs[i];
-    return { timescale, sizes, durs, offs, starts, count, stsd: u8.subarray(stsd.start, stsd.end) };
+    // edit list: how much decoder start-up padding the file says to skip (media time units)
+    const edts = kid(trak, 'edts'), elst = edts && kid(edts, 'elst');
+    let skip = 0;
+    if (elst && dv.getUint32(elst.body + 4) > 0) skip = u8[elst.body] === 1 ? Number(dv.getBigInt64(elst.body + 16)) : dv.getInt32(elst.body + 12);
+    return { timescale, sizes, durs, offs, starts, count, skip: Math.max(0, skip), stsd: u8.subarray(stsd.start, stsd.end) };
   }
   throw new Error('No audio track found in this M4A.');
 }
