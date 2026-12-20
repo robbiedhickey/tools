@@ -18,7 +18,7 @@ function rememberUSB(value){
  preferredId=autoConnect?value:''
  try{localStorage.setItem('tapes.usb',value)}catch{}
 }
-let root,context,stream,node,take,historyPeaks=[],entries={},url,levelReady=false,clip=false
+let root,context,stream,node,take,historyPeaks=[],entries={},url,levelReady=false
 let busy=false    // The recorder, USB or storage is changing.
 let working=false // An editor action is running. Never blocks recording.
 const mp3Tasks=new Map()
@@ -1455,7 +1455,7 @@ function startTest(autoSpeech){
  $('previewSpeech').hidden=true;previewBlob=null;$('previewText').textContent=''
  const parts=[]
  take={test:true,autoSpeech,parts,writer:{write:chunk=>parts.push(chunk)},rate:context.sampleRate,bytes:0,queue:Promise.resolve()}
- clip=false;node.port.postMessage('start')
+ node.port.postMessage('start')
  say('');ui()
 }
 on('test',()=>startTest(false))
@@ -1484,7 +1484,6 @@ on('record',async()=>{
  setting('activeTrack',title(take.info)+' ('+k+'.wav)')
  for(const name of ['nextCapture','nextTitle','nextNotes'])setting(name,null)
  $('interruption').hidden=true
- clip=false
  const recording=take
  recording.lastBlock=Date.now()
  recording.watchdog=setInterval(()=>{
@@ -1580,9 +1579,11 @@ function startCaptions(t){
   close
  }
 }
+// Play, stop and fast-forward pops hit full scale for a few seconds per side. Only a side that keeps doing it is too loud.
+const LOUD_SECONDS=15
 function writeChunk(chunk){
-    const t=take
-    if(chunk.some(s=>s===32767||s===-32768))clip=true
+    const t=take,at=Math.floor(t.bytes/(4*t.rate))
+    if(t.loudAt!==at&&chunk.some(s=>s===32767||s===-32768)){t.loudAt=at;t.loudSeconds=(t.loudSeconds||0)+1}
     t.bytes+=chunk.byteLength
     t.captions?.append(chunk)
     t.queue=t.queue.then(()=>t.writer.write(chunk)).catch(e=>{t.error=e;finish()})
@@ -1684,7 +1685,7 @@ async function commit(){
   generateMp3(t.k).catch(error=>{$('mp3Status').textContent='MP3 copy failed: '+error.message})
   if(t.captions)finishCaptions(t).catch(error=>say('Transcript not saved. '+error.message,true))
   if(browserMode())await describeStorage()
-  const warning=[t.warning,clip?'Some of it may be too loud. Check the loudest part.':''].filter(Boolean).join(' ')
+  const warning=[t.warning,t.loudSeconds>=LOUD_SECONDS?'This side was too loud in '+t.loudSeconds+' places and may sound distorted. Turn the player down before the next one.':''].filter(Boolean).join(' ')
   say(warning,!!warning)
   if(!t.manual)alertFinished(placement(t.k,t.info)+' saved · '+timecode(t.info.Seconds)+(t.warning?' · '+t.warning:''))
  }catch(e){

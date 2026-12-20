@@ -50,10 +50,12 @@ const server=http.createServer((q,r)=>{
  const state=want=>page.waitForSelector('#deck[data-state='+want+']',{state:'attached',timeout:15000})
  const shot=name=>shots&&page.screenshot({path:path.join(shots,name+'.png'),fullPage:true})
  const tape=level=>page.evaluate(l=>window.tape(l),level)
- const json=k=>page.evaluate(async k=>{
+ const readJson=k=>page.evaluate(async k=>{
   const dir=await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Family Tapes')).getDirectoryHandle(k.slice(0,-2))
   return {data:JSON.parse(await (await (await dir.getFileHandle(k+'.json')).getFile()).text()),size:(await (await dir.getFileHandle(k+'.wav')).getFile()).size}
  },k)
+ // The app may be replacing the file at that moment.
+ const json=k=>readJson(k).catch(()=>page.waitForTimeout(300).then(()=>readJson(k)))
  const is=async(k,want)=>{const {data}=await json(k);for(const f in want)assert.strictEqual(data[f],want[f],k+' '+f)}
 
  await page.goto(url);await page.waitForSelector('#useChrome:enabled')
@@ -234,6 +236,11 @@ const server=http.createServer((q,r)=>{
    return Math.max(...(await ctx.startRendering()).getChannelData(0).slice(0,88200).map(Math.abs))}
   return {quiet:await render(.0006),loud:await render(1)}
  })
+ const loud=await page.evaluate(()=>[7,20].map(n=>{
+  take={test:true,bytes:0,rate:44100,queue:Promise.resolve(),writer:{write(){}},limit:Infinity,info:{}}
+  for(let i=0;i<n;i++){take.bytes=0;take.loudAt=-1-i;writeChunk(new Int16Array(8192).fill(32767));writeChunk(new Int16Array(8192).fill(32767))}
+  const hit=take.loudSeconds>=LOUD_SECONDS,count=take.loudSeconds;take=null;return [count,hit]}))
+ assert.deepStrictEqual(loud,[[7,false],[20,true]],'button pops are not a loud tape')
  assert(levels.quiet>.02&&levels.loud<1,'boost lifts quiet sound without clipping: '+JSON.stringify(levels))
  const result=await page.evaluate(()=>{
   const level=(seconds,v)=>Array(seconds*20).fill(v)
