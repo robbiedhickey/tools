@@ -3,8 +3,82 @@ import { useState, useEffect, useContext, useCallback, useMemo, useRef } from 'p
 import htm from 'htm';
 import { useMusicService, useEmbeddablePlayers } from '../lib/settings.js';
 import { onImgLoad, imgLoadRef } from '../lib/format.js';
+import { css } from '../lib/style.js';
 
 const html = htm.bind(h);
+
+css`@layer components {
+  .album-play-btn {
+    border: 1px solid var(--accent); background: var(--accent); color: #fff;
+    border-radius: 999px; width: 38px; height: 38px; padding: 0; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+    box-shadow: 0 8px 18px rgba(39, 92, 62, 0.18);
+    transition: transform 140ms ease, box-shadow 140ms ease, filter 140ms ease;
+  }
+  .album-play-btn:hover { filter: brightness(1.02); transform: translateY(-1px) scale(1.04); box-shadow: 0 10px 22px rgba(39, 92, 62, 0.24); }
+  .album-play-btn:active { transform: scale(0.94); }
+  .album-play-btn .icon-symbol { color: inherit; font-size: 25px; transition: transform 140ms ease; }
+  .album-play-btn:hover .icon-symbol { transform: translateX(1px); }
+  .album-play-btn:disabled {
+    opacity: 0.45; cursor: default; transform: none; filter: none;
+    background: var(--bg); border-color: var(--border); color: var(--text-dim);
+    box-shadow: none;
+  }
+  .player-dock {
+    position: fixed; left: 50%; bottom: 14px; z-index: 24; transform: translateX(-50%);
+    width: min(780px, calc(100vw - 24px));
+    background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+    box-shadow: 0 16px 36px rgba(31, 29, 26, 0.22);
+    overflow: hidden;
+  }
+  .player-dock.minimized { width: min(620px, calc(100vw - 24px)); }
+  .player-dock-head {
+    min-height: 58px; display: grid; grid-template-columns: 42px 1fr auto;
+    gap: 10px; align-items: center; padding: 8px 10px; background: var(--card);
+  }
+  .player-dock-art { width: 42px; height: 42px; border-radius: 6px; object-fit: cover; background: var(--bg); }
+  .player-dock-title, .player-dock-artist {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+  }
+  .player-dock-title { font-size: 13px; font-weight: 700; color: var(--text); }
+  .player-dock-artist { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+  .player-dock-actions { display: flex; gap: 4px; align-items: center; }
+  .player-transport { display: flex; gap: 2px; align-items: center; margin-right: 4px; }
+  .player-dock-action {
+    border: 0; background: transparent; color: var(--text-dim); width: 32px; height: 32px;
+    border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; padding: 0;
+  }
+  .player-dock-action:hover { background: var(--neutral-soft); color: var(--text); }
+  .player-dock-action.primary { background: var(--accent); color: #fff; }
+  .player-dock-action.primary:hover { background: var(--accent); color: #fff; filter: brightness(0.98); }
+  .player-dock-action:disabled { opacity: 0.34; cursor: default; background: transparent; color: var(--text-dim); filter: none; }
+  .player-dock-action .icon-symbol { color: inherit; font-size: 21px; }
+  .player-service-toggle {
+    display: flex; gap: 0; border: 1px solid var(--border); border-radius: 999px; overflow: hidden;
+    margin-right: 4px; flex: 0 0 auto;
+  }
+  .player-service-toggle button {
+    border: 0; background: var(--card); color: var(--text-dim); font: inherit;
+    font-size: 11px; padding: 5px 9px; cursor: pointer;
+  }
+  .player-service-toggle button.active { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+  .player-dock-body { height: 352px; overflow: hidden; background: #fff; }
+  .player-dock.minimized .player-dock-body {
+    height: 1px; opacity: 0; pointer-events: none;
+  }
+  .player-dock-frame { width: 100%; height: 352px; border: 0; display: block; background: #fff; }
+  .spotify-api-frame, .spotify-api-frame iframe { width: 100%; height: 352px; border: 0; display: block; }
+  @media (max-width: 620px) {
+    .player-dock { bottom: 74px; width: 100%; border-radius: 8px 8px 0 0; border-left: 0; border-right: 0; }
+    .player-dock.minimized { width: 100%; }
+    .player-dock-head { grid-template-columns: 38px minmax(0, 1fr) auto; padding: 7px 9px; }
+    .player-dock-art { width: 38px; height: 38px; }
+    .player-dock-body, .player-dock-frame, .spotify-api-frame, .spotify-api-frame iframe { height: 310px; }
+    .player-dock.minimized .player-dock-body { height: 1px; }
+    .player-service-toggle button { padding: 5px 7px; }
+  }
+}`;
 
 export function MusicServicePreferencePicker({ musicService }) {
   if (!musicService) return null;

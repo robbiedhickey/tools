@@ -7,8 +7,58 @@ import { loadPushPrefs, subscribePush, unsubscribePush, localHourToUtcHour } fro
 import { showToast } from '../lib/toast.js';
 import { LankyMascot } from './common.js';
 import { MusicServicePreferencePicker } from './player.js';
+import { css } from '../lib/style.js';
 
 const html = htm.bind(h);
+
+css`@layer components {
+  .name-entry { max-width: 420px; margin: 80px auto; text-align: center; padding: 0 20px; box-sizing: border-box; width: 100%; }
+  .name-entry input {
+    width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); font-size: 16px; margin: 12px 0;
+  }
+  .name-entry form button {
+    width: 100%; padding: 10px 12px; border-radius: 8px; border: none; background: var(--accent); color: #fff; font-size: 15px; cursor: pointer;
+  }
+  .name-entry-toggle { display: flex; justify-content: flex-end; }
+  .theme-toggle {
+    border: 0; background: none; cursor: pointer; line-height: 1;
+    padding: 4px; border-radius: 2px; display: inline-flex; align-items: center;
+  }
+  .theme-toggle:hover { background: var(--neutral-soft); }
+  .theme-toggle:active { opacity: 0.6; }
+  .settings-view { max-width: 480px; margin: 0 auto; }
+  .settings-section { margin-bottom: 20px; }
+  .settings-section-title {
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--text-dim); padding: 0 4px; margin-bottom: 4px;
+  }
+  .settings-section .card { padding: 0; overflow: hidden; }
+  .settings-row {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .settings-row:last-child { border-bottom: none; }
+  .settings-row-left { flex: 1; min-width: 0; }
+  .settings-row-label { font-size: .9rem; color: var(--text); font-weight: 500; display: flex; align-items: center; gap: 6px; }
+  .settings-row-desc { font-size: .78rem; color: var(--text-dim); margin-top: 2px; }
+  .settings-row label { font-size: .9rem; color: var(--text); }
+  .settings-row select {
+    border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px;
+    background: var(--card); color: var(--text); font-size: 16px;
+  }
+  @media (hover: hover) and (min-width: 761px) {
+    .settings-row select { font-size: .875rem; }
+  }
+  .toggle-btn {
+    padding: 4px 16px; border-radius: 20px; border: 1px solid var(--border);
+    background: var(--neutral-soft); color: var(--text-dim);
+    font-size: .875rem; font-weight: 600; cursor: pointer; min-width: 48px;
+  }
+  .toggle-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .toggle-btn:disabled { opacity: .6; cursor: default; }
+  .error-text { font-size: .8rem; color: var(--bad); margin: 0; }
+}`;
 
 export function NameEntry({ theme }) {
   const [name, setName] = useState('');

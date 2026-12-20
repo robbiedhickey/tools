@@ -173,7 +173,96 @@ Setting `document.documentElement.dataset.vt` before `location.assign()` looks c
 
 ---
 
-## 4. Pull-to-Refresh
+## 4. Modal Sheet Presentation
+
+Modals that appear and disappear instantly are one of the strongest "this is a website" tells. Native apps present sheets that slide up from the bottom, and let you drag them back down to dismiss.
+
+### Open/close animations
+
+Define keyframes once; pick the variant per breakpoint. Mobile gets a bottom sheet, desktop gets a quick fade + scale:
+
+```css
+@keyframes modal-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes modal-backdrop-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes modal-scale-in { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
+@keyframes modal-scale-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.97); } }
+@keyframes modal-sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes modal-sheet-out { from { transform: translateY(0); } to { transform: translateY(100%); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .modal-backdrop { animation: modal-backdrop-in 200ms ease-out both; }
+  .modal-backdrop.closing { animation: modal-backdrop-out 200ms ease-in both; }
+  /* Desktop default: fade + scale */
+  .modal { animation: modal-scale-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .modal.closing { animation: modal-scale-out 160ms ease-in both; }
+}
+@media (max-width: 760px) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* Mobile: bottom sheet. This curve is close to iOS's sheet spring. */
+    .modal { animation: modal-sheet-in 280ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+    .modal.closing { animation: modal-sheet-out 220ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+  }
+  .modal-header { padding-top: max(18px, calc(env(safe-area-inset-top) + 8px)); touch-action: none; }
+  .modal-drag-handle {
+    display: block; position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
+    width: 36px; height: 4px; border-radius: 999px; background: var(--border);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Simple fades instead of movement */
+  .modal-backdrop, .modal { animation: modal-fade-only-in 120ms ease-out both; }
+  .modal-backdrop.closing, .modal.closing { animation: modal-fade-only-out 120ms ease-in both; }
+}
+```
+
+### Close-then-unmount
+
+The exit animation only plays if you delay the actual unmount. Pattern: a `closing` state toggles the class, and the real `onClose` fires on `animationend` — with a timeout fallback and a guard ref so it can never fire twice:
+
+```js
+const [closing, setClosing] = useState(false);
+const closedRef = useRef(false);
+
+const finishClose = () => {
+  if (closedRef.current) return;
+  closedRef.current = true;
+  onClose(); // caller unmounts the modal
+};
+
+const requestClose = () => {
+  if (closing) return;
+  setClosing(true);
+  const timer = setTimeout(finishClose, CLOSE_FALLBACK_MS); // 340ms — in case the event never fires
+  modalRef.current?.addEventListener('animationend', () => { clearTimeout(timer); finishClose(); }, { once: true });
+};
+```
+
+### Drag-to-dismiss
+
+On mobile, touch-dragging down from the modal **header** (not the body — that must keep scrolling) translates the sheet with the finger. On release, dismiss if dragged past **25% of the sheet height** or flicked downward faster than **0.6 px/ms**; otherwise animate back to rest. Fire a haptic on dismiss.
+
+Key details:
+- Track velocity yourself: record `clientY`/`performance.now()` on each move, compute `(lastY - startY) / dt` at touch end. A short fast flick should dismiss even if the distance threshold wasn't reached.
+- Ignore upward drags (`dy <= 0`) and multi-touch.
+- `touch-action: none` on the header so the browser doesn't try to scroll while you drag.
+- While dragging, drive `transform: translateY()` via inline style with `transition: none`; on release, switch to `transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1)` and set the target (0 to snap back, sheet height to dismiss), then finish on `transitionend`.
+- Show a drag-handle pill at the top of the sheet on mobile only — it's the affordance that tells users the gesture exists.
+
+### Gotcha: the open animation fights the drag
+
+The open keyframe animates `transform` with `both` fill — so while you're dragging, the finished animation keeps re-asserting `translateY(0)` over your inline style. Switch the animation off while the sheet is being dragged or snapping back:
+
+```css
+.modal.interactive { animation: none !important; }
+```
+
+### Gotcha: `will-change: transform` breaks `position: fixed` descendants
+
+If the modal backdrop (`position: fixed`) is rendered inside an element with `will-change: transform` (or any `transform`/`filter`), that ancestor becomes the containing block — the "fixed" modal then tracks the ancestor's scroll offset instead of the viewport. Either render modals in a portal at `body` level or keep `will-change: transform` off modal ancestors.
+
+---
+
+## 5. Pull-to-Refresh
 
 `overscroll-behavior-y: contain` disables the browser's native pull-to-refresh, which you want to prevent accidental refreshes — but you need to replace it with a deliberate gesture.
 
@@ -227,7 +316,7 @@ Key details:
 
 ---
 
-## 5. Haptic Feedback
+## 6. Haptic Feedback
 
 Android supports `navigator.vibrate()`; iOS does not (silently ignored). Wire it to every meaningful touch action — tabs, star ratings, submit success/error.
 
@@ -247,7 +336,7 @@ Even though it only works on Android, it costs nothing on iOS and the patterns a
 
 ---
 
-## 6. Press State Animations
+## 7. Press State Animations
 
 Native apps give instant visual feedback on every tap. CSS `:active` with `transform: scale()` achieves this cheaply — it's GPU-composited and doesn't cause reflow.
 
@@ -269,7 +358,7 @@ Keep the transition duration **under 100ms** — faster than this feels instant 
 
 ---
 
-## 7. Tab Icon Spring Bounce
+## 8. Tab Icon Spring Bounce
 
 When the active tab changes, animate the newly-active icon with a spring overshoot. Pure CSS, triggers automatically when the `.active` class is applied.
 
@@ -290,7 +379,36 @@ The `cubic-bezier(0.34, 1.56, 0.64, 1)` is a spring curve — control points abo
 
 ---
 
-## 8. Input Attributes for Mobile Keyboards
+## 9. iOS Input Focus Zoom (and the Stuck-Zoom Bug)
+
+iOS Safari **auto-zooms the viewport when focusing any input with a computed font-size under 16px**. In a standalone (home screen) PWA this is worse than in the browser: there's no toolbar affordance to zoom back out, so after dismissing the keyboard the page can stay stuck zoomed in and the user has to pinch back manually.
+
+Two-part fix:
+
+**1. Every focusable text field gets ≥16px on mobile.** If 16px looks oversized on desktop, restore the smaller size only where a mouse is present:
+
+```css
+.filter-input {
+  font: inherit; font-size: 16px; /* mobile default — prevents iOS focus zoom */
+}
+@media (hover: hover) and (min-width: 761px) {
+  .filter-input { font-size: 13px; } /* desktop can go smaller */
+}
+```
+
+`(hover: hover)` is the right gate — it targets pointer-based devices rather than guessing from width alone. Audit **all** of `input`, `textarea`, and `select`, including inline-styled one-offs; a single 14px search field is enough to trigger the zoom.
+
+**2. Add `maximum-scale=1` to the viewport meta:**
+
+```html
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover">
+```
+
+Since iOS 10, Safari **ignores `maximum-scale` for user pinch-zoom** (accessibility preserved) but still honors it for the *automatic* focus zoom — so this suppresses the zoom without trapping users. Do **not** add `user-scalable=no`; it signals intent to break accessibility and some Android browsers respect it.
+
+---
+
+## 10. Input Attributes for Mobile Keyboards
 
 These attributes make a meaningful difference on mobile and have zero cost on desktop.
 
@@ -317,7 +435,7 @@ These attributes make a meaningful difference on mobile and have zero cost on de
 
 ---
 
-## 9. Touch Interaction Polish
+## 11. Touch Interaction Polish
 
 ```css
 /* Prevent long-press context menu on images and interactive elements */
@@ -335,7 +453,7 @@ These attributes make a meaningful difference on mobile and have zero cost on de
 
 ---
 
-## 10. Performance Optimizations
+## 12. Performance Optimizations
 
 ```css
 /* Skip rendering off-screen list items entirely */
@@ -354,7 +472,40 @@ These attributes make a meaningful difference on mobile and have zero cost on de
 
 ---
 
-## 11. PWA Meta Tags
+## 13. Image Fade-In on Load
+
+Lazy-loaded images popping in abruptly reads as web; native apps fade artwork in. CSS transition driven by a class added on load:
+
+```css
+img.album-art, img.explore-album-thumb {
+  opacity: 0; transition: opacity 200ms ease-out;
+}
+img.album-art.img-loaded, img.explore-album-thumb.img-loaded { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  img.album-art, img.explore-album-thumb { transition: none; }
+}
+```
+
+```js
+// Fresh loads fade in via onLoad; cached images that are already .complete by the
+// time the ref fires get marked loaded immediately so there's no flash.
+export function onImgLoad(e) { e.target.classList.add('img-loaded'); }
+export function imgLoadRef(el) { if (el && el.complete) el.classList.add('img-loaded'); }
+```
+
+```html
+<img class="album-art" src=${url} loading="lazy" decoding="async"
+     ref=${imgLoadRef} onLoad=${onImgLoad} />
+```
+
+Key details:
+- **The `.complete` check in the ref is not optional.** Without it, cached images render invisible until React/Preact fires `onLoad` — which may never happen for images that completed before hydration. Result: intermittent blank thumbnails.
+- **Scope the CSS to `img.classname`**, not bare `.classname`, if placeholder `<div>`s reuse the same class for sizing — otherwise the placeholders start invisible too.
+- **Lock dimensions so nothing reflows** during load: `aspect-ratio: 1 / 1; object-fit: cover;` on art that doesn't already have fixed pixel sizes.
+
+---
+
+## 14. PWA Meta Tags
 
 ```html
 <!-- Prevents white flash on dark-mode launch -->
@@ -372,7 +523,7 @@ These attributes make a meaningful difference on mobile and have zero cost on de
 
 ---
 
-## 12. Safe Area Insets
+## 15. Safe Area Insets
 
 The notch, Dynamic Island, and home indicator carve out regions the OS reserves. Use CSS env variables to respect them:
 
@@ -389,7 +540,27 @@ The notch, Dynamic Island, and home indicator carve out regions the OS reserves.
 
 ---
 
-## 13. PWA Update Behavior
+## 16. Manifest: Maskable Icon & display_override
+
+Two cheap manifest wins:
+
+```json
+{
+  "display": "standalone",
+  "display_override": ["standalone"],
+  "icons": [
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
+```
+
+- **Maskable icon**: without a `"purpose": "maskable"` variant, Android letterboxes your icon inside a white circle/squircle. A maskable icon must keep its artwork inside the central **~80% safe zone**, with the background color filling the full canvas. You can generate one from an existing icon with `sips` (macOS, no dependencies): scale the source to ~80% and pad it back to full size on a solid background.
+- **`display_override`**: forward-compat — lets you later prepend newer modes (e.g. `"window-controls-overlay"`) while `display` stays the fallback.
+
+---
+
+## 17. PWA Update Behavior
 
 Without a service worker, iOS home screen PWAs cache aggressively at the OS level. Updates to your deployed files do **not** automatically propagate to an installed PWA. Users need to:
 
@@ -408,6 +579,8 @@ If you want automatic updates, you need a service worker with a cache-busting st
 | Navigation | Bottom tab bar with icons | Very high |
 | Layout | `-webkit-fill-available` height chain for iOS standalone | High |
 | Transitions | Directional View Transitions on tab switch | High |
+| Modals | Bottom-sheet slide-up + drag-to-dismiss on mobile | High |
+| Input | ≥16px input font-size + `maximum-scale=1` (kills iOS focus zoom) | High |
 | Gesture | Pull-to-refresh with rubber-band resistance | High |
 | Feedback | `navigator.vibrate()` haptics on key actions | Medium (Android only) |
 | Feedback | `:active` scale transforms on all interactive elements | Medium |
@@ -417,5 +590,7 @@ If you want automatic updates, you need a service worker with a cache-busting st
 | Touch | `touch-action: manipulation` to remove 300ms tap delay | Low |
 | Performance | `content-visibility: auto` on list items | Medium |
 | Performance | `loading="lazy" decoding="async"` on images | Low |
+| Images | Fade-in on load with `img.complete` cached-image guard | Low |
 | PWA | `color-scheme` meta to prevent white flash | Low |
 | PWA | `viewport-fit=cover` + `env(safe-area-inset-*)` | High |
+| PWA | Maskable icon variant + `display_override` in manifest | Low |

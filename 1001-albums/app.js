@@ -16,8 +16,30 @@ import { TodayView, BacklogAlbumView, BacklogView, AlbumDetailView } from './com
 import { GroupView, ActivityView, PairDetailView, MeView, MemberView } from './components/views-group.js';
 import { NameEntry, SettingsView } from './components/settings.js';
 import { Nav, useSwipeNavigation, usePullToRefresh } from './components/nav.js';
+import { css } from './lib/style.js';
 
 const html = htm.bind(h);
+
+css`@layer components {
+  .real-site-link { white-space: nowrap; }
+  .status-row {
+    margin-bottom: 10px; font-size: 11px; color: var(--text-dim);
+    text-transform: uppercase; letter-spacing: 0.04em;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .footer-note {
+    text-align: center; color: var(--text-dim); font-size: 11px; margin-top: 30px;
+  }
+  .ptr-indicator {
+    position: fixed; top: calc(env(safe-area-inset-top) + 48px); left: 50%; z-index: 15;
+    width: 40px; height: 40px; border-radius: 50%;
+    background: var(--card); border: 1px solid var(--border);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: none; will-change: transform, opacity;
+  }
+  @keyframes ptr-spin { to { transform: rotate(360deg); } }
+}`;
 
 // ---------- service worker registration ----------
 if ('serviceWorker' in navigator) {

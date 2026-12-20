@@ -9,8 +9,17 @@ import { AlbumPlayButton } from './player.js';
 import { StreamingLinks, LankyMascot } from './common.js';
 import { AlbumSummaryContext, AlbumInfoTabs } from './album.js';
 import { useEditorState, useAlbumThumbs } from './explore.js';
+import { css } from '../lib/style.js';
 
 const html = htm.bind(h);
+
+css`@layer components {
+  .rate-optional-notes { border: 1px solid var(--border); border-radius: 8px; }
+  .rating-stars { display: flex; gap: 4px; }
+  .star-pick { border: 0; background: transparent; cursor: pointer; font-size: 36px; line-height: 1; padding: 0; color: var(--border); -webkit-touch-callout: none; user-select: none; transition: transform 0.1s; }
+  .star-pick:active { transform: scale(0.78); }
+  .star-pick.active { color: var(--warn); }
+}`;
 
 export function ListeningNoteEditor({ projectName, albumId, initialNotes }) {
   const { notes, setNotes, status, setStatus, errorMessage, setErrorMessage } = useEditorState(initialNotes, albumId);

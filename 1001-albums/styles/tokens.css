@@ -1,0 +1,46 @@
+@layer tokens, base, ui, components, app;
+
+@layer tokens {
+  :root {
+    --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+    --bg: #f6f5f3;
+    --card: #ffffff;
+    --border: #e3e1dc;
+    --text: #1f1d1a;
+    --text-dim: #6b6862;
+    --accent: #c2410c;
+    --accent-soft: #fdecdf;
+    --good: #15803d;
+    --good-soft: #ecfdf3;
+    --warn: #a16207;
+    --warn-soft: #fef9c3;
+    --neutral: #6b6862;
+    --neutral-soft: #ececea;
+    --orange: #c2410c;
+    --orange-soft: #ffedd5;
+    --tier-low: #9a3412;
+    --bad: #b91c1c;
+    --bad-soft: #fef2f2;
+    --radius: 12px;
+  }
+  :root[data-theme="dark"] {
+    --bg: #171512;
+    --card: #221f1b;
+    --border: #3a352c;
+    --text: #f1eee8;
+    --text-dim: #a39c8f;
+    --accent: #f0793a;
+    --accent-soft: #3a2614;
+    --good: #4ade80;
+    --good-soft: #163322;
+    --warn: #facc15;
+    --warn-soft: #3a2f0a;
+    --neutral: #a39c8f;
+    --neutral-soft: #2a261f;
+    --orange: #f0793a;
+    --orange-soft: #3a2614;
+    --tier-low: #fdba74;
+    --bad: #f87171;
+    --bad-soft: #3a1a1a;
+  }
+}

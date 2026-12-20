@@ -5,8 +5,117 @@ import { STREAMING_ICONS, PRIMARY_STREAMING_SERVICES, LANKY_GIF_URL, LANKY_LOADI
 import { streamingLinks, modalFrameUrl } from '../lib/format.js';
 import { subscribeToasts, dismissToast } from '../lib/toast.js';
 import { haptic } from '../lib/routing.js';
+import { css } from '../lib/style.js';
 
 const html = htm.bind(h);
+
+css`@layer components {
+  .center { text-align: center; }
+  .streaming-icons-col { display: flex; flex-direction: row; gap: 8px; flex-shrink: 0; align-items: center; }
+  .streaming-icon-btn { display: inline-flex; border-radius: 6px; line-height: 0; opacity: 0.55; transition: opacity 0.15s, transform 0.15s; }
+  .streaming-icon-btn svg { fill: var(--text); }
+  .streaming-icon-btn:hover { opacity: 1; transform: scale(1.08); }
+  .lanky-loader {
+    width: 96px; height: 96px; object-fit: contain; display: block;
+    margin: 0 auto 10px;
+  }
+  .splash {
+    position: fixed; inset: 0; z-index: 9999;
+    background: var(--bg);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px;
+  }
+  .splash-gif { width: 120px; height: 120px; object-fit: contain; }
+  .splash-label { font-size: 13px; color: var(--text-dim); }
+  @keyframes modal-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes modal-backdrop-out { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes modal-scale-in { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
+  @keyframes modal-scale-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.97); } }
+  @keyframes modal-sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  @keyframes modal-sheet-out { from { transform: translateY(0); } to { transform: translateY(100%); } }
+  @keyframes modal-fade-only-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes modal-fade-only-out { from { opacity: 1; } to { opacity: 0; } }
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 50; background: rgba(31, 29, 26, 0.58);
+    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden; overscroll-behavior: contain;
+  }
+  .modal {
+    width: min(1120px, 100%); height: min(860px, calc(100dvh - 24px));
+    max-height: calc(100dvh - 24px);
+    background: var(--card); border-radius: 4px; border: 1px solid var(--border);
+    box-shadow: 0 20px 60px rgba(31, 29, 26, 0.28);
+    display: flex; flex-direction: column; overflow: hidden;
+    min-height: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .modal-backdrop { animation: modal-backdrop-in 200ms ease-out both; }
+    .modal-backdrop.closing { animation: modal-backdrop-out 200ms ease-in both; }
+    .modal { animation: modal-scale-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+    .modal.closing { animation: modal-scale-out 160ms ease-in both; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .modal-backdrop { animation: modal-fade-only-in 120ms ease-out both; }
+    .modal-backdrop.closing { animation: modal-fade-only-out 120ms ease-in both; }
+    .modal { animation: modal-fade-only-in 120ms ease-out both; }
+    .modal.closing { animation: modal-fade-only-out 120ms ease-in both; }
+  }
+  /* Dragging/snapping-back the sheet drives transform via inline style — the open/close
+     keyframe animation (which has its own opinion about transform, and would otherwise keep
+     re-asserting it via fill-forwards) is switched off while that's happening. */
+  .modal.interactive { animation: none !important; }
+  .modal-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .modal-close {
+    border: 1px solid var(--border); background: var(--bg); border-radius: 2px;
+    cursor: pointer; color: var(--text); font-size: 16px; line-height: 1; padding: 4px 8px;
+  }
+  .modal-close:hover { background: var(--neutral-soft); }
+  .modal-drag-handle { display: none; }
+  .modal-frame-wrap { flex: 1; min-height: 0; overflow: hidden; background: #fff; }
+  .modal iframe { border: 0; width: 100%; height: 100%; display: block; background: #fff; }
+  @media (max-width: 760px) {
+    .modal-backdrop { padding: 0; align-items: stretch; }
+    .modal {
+      width: 100%; height: 100dvh; max-height: 100dvh;
+      border-radius: 0; border-left: 0; border-right: 0;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .modal { animation: modal-sheet-in 280ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+      .modal.closing { animation: modal-sheet-out 220ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+    }
+    .modal-drag-handle {
+      display: block; position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
+      width: 36px; height: 4px; border-radius: 999px; background: var(--border);
+    }
+    .modal-actions .link-chip { display: none; }
+  }
+  .toast {
+    position: fixed; right: 16px; bottom: 16px; z-index: 40;
+    width: min(420px, calc(100vw - 32px));
+    background: var(--card); border: 1px solid #fecaca; border-left: 4px solid var(--bad);
+    border-radius: 8px; box-shadow: 0 12px 30px rgba(31, 29, 26, 0.16);
+    padding: 12px 14px; display: flex; gap: 12px; align-items: flex-start;
+  }
+  .toast-title { font-weight: 700; font-size: 13px; color: var(--bad); margin-bottom: 2px; }
+  .toast-body { font-size: 13px; color: var(--text-dim); }
+  .toast-close {
+    margin-left: auto; border: 0; background: transparent; color: var(--text-dim);
+    cursor: pointer; font-size: 18px; line-height: 1; padding: 0 2px;
+  }
+  /* .toast is fixed-position for the single RefreshErrorToast; the stack container takes over
+     that positioning so multiple toasts flow upward instead of piling on one spot. */
+  .toast-stack {
+    position: fixed; right: 16px; bottom: 16px; z-index: 41;
+    display: flex; flex-direction: column-reverse; gap: 8px;
+    width: min(420px, calc(100vw - 32px));
+  }
+  .toast-stack .toast { position: static; width: auto; }
+  @media (max-width: 620px) {
+    .toast { bottom: 86px; }
+    .toast-stack { bottom: 86px; }
+  }
+}`;
 
 // ---------- small components ----------
 export function StreamingServiceIcon({ service, url }) {

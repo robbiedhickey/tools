@@ -13,8 +13,77 @@ import { useMusicService, useEmbeddablePlayers } from '../lib/settings.js';
 import { SiteModalLink } from './common.js';
 import { trackEmbed } from './player.js';
 import { SimilarAlbumsHelper } from './explore.js';
+import { css } from '../lib/style.js';
 
 const html = htm.bind(h);
+
+css`@layer components {
+  .wiki-summary {
+    margin: 12px 0 14px; padding: 12px 14px; border-left: 3px solid var(--accent);
+    background: var(--accent-soft); border-radius: 8px; font-size: 12px; color: var(--text-dim);
+  }
+  .wiki-summary p { margin: 0 0 8px; }
+  .wiki-summary p:last-child { margin-bottom: 0; }
+  .album-panel { margin: 12px 0 14px; }
+  .today-secondary .album-panel { margin-top: 0; }
+  .review-list {
+    display: grid; gap: 10px; margin-bottom: 10px;
+    max-height: 420px; overflow-y: auto; padding-right: 4px;
+    overscroll-behavior: contain;
+  }
+  .review-item {
+    border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+    background: var(--bg); font-size: 13px;
+    content-visibility: auto; contain-intrinsic-size: 0 88px;
+  }
+  .review-list--unbounded { max-height: none; overflow-y: visible; }
+  .review-list--unbounded .review-item { content-visibility: visible; contain: none; }
+  .review-meta { display: flex; gap: 8px; flex-wrap: wrap; color: var(--text-dim); font-size: 12px; margin-bottom: 5px; }
+  .review-text { margin: 0; color: var(--text); }
+  .review-text.muted { color: var(--text-dim); }
+  .keyword-highlight { background: var(--accent-soft); color: var(--accent); border-radius: 3px; padding: 0 2px; font-weight: 600; }
+  .context-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+  @media (max-width: 700px) { .context-grid { grid-template-columns: 1fr; } .context-grid--fixed { grid-template-columns: repeat(3, 1fr); } }
+  .context-stat {
+    border: 1px solid var(--border); border-radius: 8px; background: var(--bg);
+    padding: 10px 12px;
+  }
+  .context-stat .value { font-size: 18px; font-weight: 700; }
+  .context-stat .label { color: var(--text-dim); font-size: 12px; }
+  .label-caption {
+    font-size: 12px; color: var(--text-dim); margin: -2px 0 12px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .distribution-bars { display: grid; gap: 4px; margin-bottom: 12px; }
+  .distribution-row { display: grid; grid-template-columns: 24px 1fr 40px; gap: 8px; align-items: center; font-size: 12px; color: var(--text-dim); }
+  button.distribution-row { width: 100%; border: none; background: none; padding: 4px 4px; margin: 0 -4px; font-family: inherit; text-align: left; }
+  button.distribution-row.clickable { cursor: pointer; border-radius: 6px; }
+  button.distribution-row.clickable:hover { background: var(--bg); }
+  button.distribution-row.active { background: var(--accent-soft); color: var(--text); font-weight: 700; }
+  .distribution-track { height: 7px; border-radius: 999px; background: var(--bg); overflow: hidden; border: 1px solid var(--border); }
+  .distribution-fill { height: 100%; }
+  .keyword-chip {
+    border: 1px solid var(--border); border-radius: 999px; padding: 3px 9px;
+    background: var(--bg); color: var(--text-dim); font-size: 12px;
+  }
+  a.keyword-chip { color: var(--accent); text-decoration: none; }
+  button.keyword-chip { cursor: pointer; font-family: inherit; line-height: inherit; }
+  button.keyword-chip:hover { border-color: var(--accent); color: var(--accent); }
+  button.keyword-chip.active { background: var(--accent-soft); color: var(--accent); border-color: transparent; font-weight: 600; }
+  a.keyword-chip:hover { border-color: var(--accent); color: var(--accent); }
+  .keyword-chip-link { display: inline-flex; align-items: center; }
+  .small-link { font-size: 12px; }
+  .table-scroll { overflow-x: auto; }
+  .table-scroll table { white-space: nowrap; }
+  .tracks-table { table-layout: fixed; width: 100%; }
+  .tracks-table th:nth-child(1), .tracks-table td:nth-child(1) { width: 28px; }
+  .tracks-table th:nth-child(2), .tracks-table td:nth-child(2) { width: 32px; }
+  .tracks-table th:nth-child(3), .tracks-table td:nth-child(3) { width: 32px; }
+  .tracks-table th:nth-child(4), .tracks-table td:nth-child(4) { }
+  .tracks-table th:nth-child(5), .tracks-table td:nth-child(5) { width: 60px; }
+  .tracks-table .truncate-cell { overflow: hidden; text-overflow: ellipsis; cursor: default; }
+  .track-embed-row td { padding: 0 8px 10px 68px; background: var(--bg); }
+}`;
 
 // The real site shows a one-paragraph Wikipedia extract inline (click to expand) rather than
 // just linking out. There's no API for that on their end — it's rendered server-side from their

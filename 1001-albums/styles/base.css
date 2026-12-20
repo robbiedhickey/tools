@@ -1,0 +1,27 @@
+@layer base {
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  html, body { margin: 0; padding: 0; }
+  html { height: -webkit-fill-available; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    line-height: 1.5;
+    padding-bottom: env(safe-area-inset-bottom);
+    overscroll-behavior-y: auto;
+    min-height: 100dvh;
+    min-height: -webkit-fill-available;
+  }
+  a { color: var(--accent); text-decoration: none; touch-action: manipulation; }
+  a:hover { text-decoration: underline; }
+  input, textarea, select {
+    background: var(--card); color: var(--text); border-color: var(--border); font-family: inherit;
+  }
+  button { font-family: inherit; touch-action: manipulation; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--text-dim); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+  tr:last-child td { border-bottom: none; }
+}
