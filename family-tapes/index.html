@@ -1,27 +1,123 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; style-src 'unsafe-inline'; media-src 'self' blob:; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src 'self' blob:; connect-src 'self' blob: https:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; object-src 'none'; base-uri 'none'">
 <title>Family Tapes</title>
-<style>
-*{box-sizing:border-box}body{margin:auto;max-width:960px;padding:24px;background:#f4efe4;color:#202d2b;font:16px/1.45 system-ui}header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}h1{font: bold 38px Georgia;margin:0;letter-spacing:-1px}small,label{font-size:13px;font-weight:600}button,input,select{font:inherit;border:1px solid #b8b7ab;border-radius:9px;padding:11px 14px;background:#fffdf7;color:inherit;max-width:100%}button{font-weight:650;cursor:pointer}button:disabled{opacity:.45;cursor:default}button:hover:enabled{border-color:#ea6940}button.primary{background:#a63118;color:white;border:none}section{background:#fffdf7;padding:22px;border-radius:17px;margin:16px 0;border:1px solid #dad6cb}#deck{background:#182c2b;color:white;padding:25px;border:0}#deck small{color:#bccec9}#guide{font: bold 32px Georgia;margin:12px 0 0}#hint{min-height:26px;color:#d4e4dc;margin:4px 0 20px}.meter{display:grid;grid-template-columns:16px 1fr 80px;gap:10px;align-items:center;font:14px monospace;margin:9px 0}.meter span{text-align:right}.rail{position:relative;height:18px;background:linear-gradient(to right,#405350 0 80%,#297953 80% 90%,#884331 90%);border-radius:4px;overflow:hidden}.rail b{display:block;height:100%;width:0;background:#ffbf67}.rail i{position:absolute;top:0;height:100%;width:3px;background:white}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}input,select{display:block;width:100%;margin-top:4px;font-size:16px}h2{font-size:19px;margin:0 0 14px}#status{overflow-wrap:anywhere;font-weight:600}#clock{font:22px monospace}#library{max-width:100%}nav{justify-content:start;margin-top:16px}audio{width:100%;margin-top:12px}#logo{display:inline-block;width:58px;height:39px;background:radial-gradient(circle at 26% 50%,#202d2b 4px,white 5px 7px,transparent 8px),radial-gradient(circle at 74% 50%,#202d2b 4px,white 5px 7px,transparent 8px),linear-gradient(#dc5c32 70%,#202d2b 70%);border:3px solid #202d2b;border-radius:6px;vertical-align:middle;margin-right:12px}@media(max-width:540px){body{padding:12px}.grid{grid-template-columns:1fr}#deck{padding:16px}h1{font-size:30px}}
-</style>
-<header><h1><span id="logo"></span>Family Tapes</h1><small>LOCAL AUDIO &nbsp; / &nbsp; STEREO WAV</small></header>
-<section><div class="line"><button id="connect">Connect USB audio</button><button id="folder">Choose archive folder</button></div>
-<p id="status" role="status">Allow microphone access in Chrome to find the USB converter.</p><small id="locationLabel">Choose a folder once per session. Audio stays on your Mac.</small></section>
-<section id="deck">
-<div class="line"><small id="source">NO INPUT</small><span id="clock">00:00</span></div>
-<div id="guide">Connect your player</div><p id="hint">Press Play on the deck, then connect. Listen for a louder passage.</p>
+<link rel="stylesheet" href="style.css">
+
+<header><h1>Family Tapes</h1>
+<nav id="connectionBar" aria-label="Connections">
+<button id="usbChip" class="chip"><span>Checking…</span></button>
+<button id="archiveChip" class="chip" title="Archive folder"><span>Checking…</span></button>
+<button id="helpOpen" aria-label="How this works" title="How this works">?</button>
+</nav></header>
+
+<dialog id="help" closedby="any" aria-labelledby="helpTitle">
+<div class="line"><h2 id="helpTitle">Turn a box of cassettes into named recordings</h2><form method="dialog"><button>Close</button></form></div>
+<p>Plug in a USB cassette player and work through the tapes. Record them all first, then cut them up whenever you like.</p>
+<ol>
+<li><b>Set up once.</b> Connect the player and choose a folder for your recordings.</li>
+<li><b>Press Play on the cassette player.</b> Recording starts by itself when it hears sound. The whole page turns red while it records.</li>
+<li><b>Write down what you know.</b> Add a title or notes before, during or after. You can leave them blank.</li>
+<li><b>Flip or swap the tape.</b> A side ends after a long silence, or when you press Stop &amp; save. Load the next one and pick Flip, New tape or More of this side.</li>
+<li><b>Cut it into tracks later.</b> Click a tape in the rack, cut where one thing ends and the next begins, and name each part. Make tracks saves each one as an MP3.</li>
+</ol>
+<p><b>Your original is safe.</b> Cutting never changes the full recording, so you can always cut it again.</p>
+<p><b>It stays with you.</b> Recordings are saved on this computer, and speech is turned into text here too. Nothing you record is uploaded.</p>
+</dialog>
+
+<div id="interruption" hidden role="alert"><span id="interruptionText"></span><button id="dismissInterruption">Dismiss</button></div>
+
+<section id="setup" aria-label="Setup" hidden>
+<div class="step" id="usbStep"><h2>USB player</h2><p id="usbInfo"></p>
+<select id="deviceList" aria-label="USB cassette player" hidden></select>
+<nav><button class="primary" id="connect">Connect player</button><button id="resume" class="primary" hidden>Enable audio</button></nav></div>
+<div class="step" id="folderStep"><h2>Archive folder</h2><p id="folderInfo"></p>
+<nav><button class="primary" id="restoreFolder" hidden>Allow folder access</button><button class="primary" id="folder">Choose folder</button><button id="useChrome" hidden>Use Chrome for now</button></nav></div>
+</section>
+
+<main>
+<aside id="archive" aria-label="Tape rack">
+<div class="line"><h2>The rack</h2><span id="trackCount"></span></div>
+<div id="now"><button id="nowGo"><span id="nowText"></span><b id="nowClock" hidden></b></button><button id="nowStop" hidden>Stop</button></div>
+<input id="search" type="search" placeholder="Search names and transcripts" aria-label="Search tapes">
+<div id="reservedNotice" hidden><span id="reservedText"></span><button id="removeReserved">Remove empty files</button></div>
+<div id="library"></div><p id="empty">Opening archive…</p>
+<p id="mp3Status" role="status"></p>
+<button id="redo" hidden></button><p id="redoStatus" role="status"></p>
+<details><summary>Archive settings</summary><small id="locationLabel">Opening…</small><div id="moveStatus" role="status"></div><nav><button id="browserArchive" hidden>Use Chrome archive</button><button id="clearArchive">Delete everything</button></nav></details>
+</aside>
+<div id="work">
+<section id="deck" aria-label="Recorder" hidden>
+<div id="headline"><div role="status"><strong id="state"></strong><p id="stateHint"></p></div><span id="clock" hidden>00:00</span></div>
+<p id="countdown" role="status"></p>
+<p id="chimeNote" hidden>Finished on its own. Click anywhere to stop the sound.</p>
+<p id="status" role="status"></p>
+
+<div id="label"><svg id="cassette" viewBox="0 0 400 254" aria-hidden="true"><rect x="2" y="2" width="396" height="250" rx="13" fill="#4b2a91" stroke="#0005" stroke-width="3"/><rect x="24" y="20" width="352" height="172" rx="8" fill="#fff"/><path fill="#00c9b7" d="M24 88h352v27H24z"/><path fill="#ffd23f" d="M24 115h352v27H24z"/><path fill="#ff4f9a" d="M24 142h352v27H24z"/><text id="labelSide" x="38" y="53">A</text><path d="M72 54h288M72 78h288" stroke="#9db4d8"/><text id="casTitle" x="78" y="50"></text><rect x="92" y="92" width="216" height="72" rx="36" fill="#4b2a91"/><clipPath id="casWindow"><rect x="152" y="102" width="96" height="52" rx="4"/></clipPath><rect x="152" y="102" width="96" height="52" rx="4" fill="#d8d3c8"/><g clip-path="url(#casWindow)" fill="#2a1a12"><circle cx="128" cy="128" r="62"/><circle cx="272" cy="128" r="40"/></g><circle cx="128" cy="128" r="25" fill="#2a1a12"/><g class="hub"><circle cx="128" cy="128" r="21" fill="#f4f2ec"/><rect x="125.5" y="110" width="5" height="9" fill="#222" transform="rotate(0 128 128)"/><rect x="125.5" y="110" width="5" height="9" fill="#222" transform="rotate(60 128 128)"/><rect x="125.5" y="110" width="5" height="9" fill="#222" transform="rotate(120 128 128)"/><rect x="125.5" y="110" width="5" height="9" fill="#222" transform="rotate(180 128 128)"/><rect x="125.5" y="110" width="5" height="9" fill="#222" transform="rotate(240 128 128)"/><rect x="125.5" y="110" width="5" height="9" fill="#222" transform="rotate(300 128 128)"/></g><circle cx="272" cy="128" r="25" fill="#2a1a12"/><g class="hub"><circle cx="272" cy="128" r="21" fill="#f4f2ec"/><rect x="269.5" y="110" width="5" height="9" fill="#222" transform="rotate(0 272 128)"/><rect x="269.5" y="110" width="5" height="9" fill="#222" transform="rotate(60 272 128)"/><rect x="269.5" y="110" width="5" height="9" fill="#222" transform="rotate(120 272 128)"/><rect x="269.5" y="110" width="5" height="9" fill="#222" transform="rotate(180 272 128)"/><rect x="269.5" y="110" width="5" height="9" fill="#222" transform="rotate(240 272 128)"/><rect x="269.5" y="110" width="5" height="9" fill="#222" transform="rotate(300 272 128)"/></g><path d="M82 252 94 206h212l12 46z" fill="#0003"/><g fill="#0008"><circle cx="130" cy="232" r="7"/><circle cx="270" cy="232" r="7"/><circle cx="14" cy="15" r="4"/><circle cx="386" cy="15" r="4"/><circle cx="14" cy="239" r="4"/><circle cx="386" cy="239" r="4"/></g></svg>
+<div id="labelFields"><div class="line"><strong id="labelTape"></strong><small id="labelNote"></small></div>
+<label>Title<input id="quickTitle" class="hand" maxlength="120" placeholder="what’s written on it?" autocomplete="off"></label>
+<label>Notes, if you have any<textarea id="quickNotes" class="hand" maxlength="2000" placeholder="dates, names, places"></textarea></label></div>
+</div>
+
+<div id="chooser" role="group" aria-labelledby="chooserTitle" hidden><h2 id="chooserTitle">What’s next?</h2>
+<div id="choices">
+<button id="flip"><b></b><small></small></button>
+<button id="fresh"><b></b><small></small></button>
+<button id="same"><b></b><small></small></button>
+</div></div>
+
+<nav id="transport"><button id="stop" class="record" hidden>Stop &amp; save</button><button id="arm" class="primary"></button><button id="record" hidden>Record now</button></nav>
+
+<div id="levels">
 <div class="meter">L<div class="rail"><b></b><i></i></div><span>—</span></div>
 <div class="meter">R<div class="rail"><b></b><i></i></div><span>—</span></div>
-<div class="line"><small>−60 dBFS</small><small>Green target &nbsp; −12 to −6 &nbsp; / &nbsp; 0</small></div>
-<nav><button id="test" disabled>Test 15 seconds</button><button id="record" class="primary" disabled>● Record side</button><button id="stop" disabled>■ Stop &amp; save</button><button id="disconnect" disabled>Disconnect</button></nav>
+<p><strong id="guide"></strong> <span id="hint"></span></p>
+<div id="listen"><button id="monitor" aria-pressed="false" disabled>Speakers off</button><input id="volume" type="range" min="0" max="100" value="35" aria-label="Speaker volume. Does not change the recording." disabled><output id="percent">35%</output></div>
+</div>
+
+<div id="liveTranscript" hidden><div class="line"><h2>Live transcript</h2><button id="endCaptions" class="quiet" hidden>Stop transcribing</button></div><small id="liveStatus"></small><div id="liveLines"></div></div>
+
+<details id="settings"><summary>Settings and level test</summary>
+<label>Transcription<select id="speechModel"><option value="auto">Automatic</option><option value="large">Large: best words, 565 MB download</option><option value="small">Small: faster, 410 MB download</option><option value="tiny">Tiny: any computer, about 40 MB download</option><option value="off">Off</option></select><small id="speechNote"></small> <small id="speechHardware"></small></label>
+<label>Start when sound is louder than <output id="threshold">−54 dBFS</output><input id="trigger" type="range" min="-65" max="-30" value="-54"><small id="rms"></small></label>
+<div class="grid">
+<label>Finish after silence of<select id="gap"><option value="0">Never</option><option value="120" selected>2 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label>
+<label>But not before<select id="minSideDuration"><option value="33">33 minutes</option><option value="50" selected>50 minutes</option><option value="65">65 minutes</option><option value="90">90 minutes</option></select></label>
+</div>
+<label>Silence means quieter than <output id="endThresholdValue">−68 dBFS</output><input id="endThreshold" type="range" min="-80" max="-50" value="-68"></label>
+<label>Phone alert when a side ends by itself<input id="alertUrl" type="url" placeholder="https://ntfy.sh/your-topic"><small>Optional. Posts the tape and side to this ntfy address. Leave it empty for just the sound.</small></label>
+<nav><button id="test" disabled>Test 15 seconds</button><button id="testSpeech" disabled>Test and transcribe</button><button id="disconnect" disabled>Disconnect player</button></nav>
+<small id="source"></small>
 <audio id="preview" controls hidden></audio>
+<nav><button id="previewSpeech" hidden>Transcribe test</button><button id="previewCancel" hidden>Cancel transcription</button></nav>
+<div id="previewProgress" role="status"></div><div id="previewText"></div>
+</details>
 </section>
-<section><h2>Tape details</h2>
-<div class="grid"><label>Tape number<input id="number" type="number" min="1" max="999999" value="1"></label><label>Side<select id="side"><option>A</option><option>B</option></select></label></div>
+
+<section id="editor" aria-labelledby="editTitle" hidden>
+<div class="line"><h1 id="editTitle">Recording</h1><button id="next">Done</button></div>
+<div class="line"><div id="sideTabs" role="group" aria-label="Sides"></div><small id="sourceLine"></small></div>
+<details id="labelDetails"><summary>Tape label and transcript</summary>
 <div class="grid" id="fields"></div>
-<nav><button id="save" disabled>Save details</button><button id="next">New tape</button></nav>
+<div class="grid"><label>Tape number<input id="tapeNo" type="number" min="1" max="999999"></label><label>Side<select id="tapeSide"><option>A</option><option>B</option></select></label></div>
+<label>Transcript<textarea rows="7" id="Transcript"></textarea></label>
+<nav><button class="primary" id="save">Save</button><button id="speech">Transcribe again</button><button id="cancel" hidden>Cancel transcription</button></nav>
+<small id="progress" role="status">Transcribed on this computer. Check names and quiet passages.</small>
+</details>
+<div id="waveScroll"><div id="waveInner"><canvas id="waveform" role="img" aria-label="Waveform. Click to jump."></canvas><div id="stopMarks"></div><div id="cuts"></div><div id="playhead"></div></div></div>
+<nav id="cutBar"><button id="play" class="primary">Play</button><span id="playTime">00:00 / 00:00</span><button id="boost" aria-pressed="false" title="Makes quiet parts much louder while you listen. The recording does not change.">Boost</button><button id="cutHere">Cut here</button><button id="findGaps">Find the gaps</button><button id="undoCut">Undo</button><label>Zoom<input id="zoom" type="range" min="0" max="4" step="0.5" value="0"></label></nav>
+<div id="stops" hidden><strong>Suggested: recorder stops to cut at, and very quiet parts to check</strong><div id="stopList"></div><button id="cutStops"></button></div>
+<audio id="player" hidden></audio>
+<p id="editStatus" role="status"></p>
+<div id="trackRows"></div>
+<nav id="makeBar"><button id="makeTracks" class="primary"></button><small>Makes one named MP3 per track. The original recording never changes.</small></nav>
+<details><summary>Split, join, export and delete</summary>
+<p>If one recording holds both sides, move the playhead to the flip and split it.</p>
+<nav><button id="split">Split at 00:00</button><select id="destination" aria-label="Where the second part belongs"><option value="flip">Second part: other side</option><option value="new">Second part: new tape</option><option value="same">Second part: same side</option></select><button id="join">Join previous part</button><button id="resetTrim" hidden>Undo old trim</button></nav>
+<nav><button id="makeMp3">Make whole-side MP3</button><button id="exportSide">Export side as WAV</button><button id="deleteTrack" class="danger">Delete recording</button></nav>
+</details>
 </section>
-<section><h2>Archive</h2><input id="search" placeholder="Search by title, people, tags or tape number" aria-label="Search archive"><select id="library" size="4" aria-label="Saved sides"></select><audio id="player" controls hidden></audio>
-<p>Choose a saved side to listen or edit details. Tags are saved beside each WAV. Keep the two files together.</p></section>
+</div>
+
+</main>
 <script src="app.js"></script></html>

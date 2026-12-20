@@ -5,6 +5,7 @@ class TapeInput extends AudioWorkletProcessor {
     this.n=0
     this.record=false
     this.port.onmessage=({data})=>{
+      if(data==='continue')this.record=true
       if(data==='start'){this.n=0;this.record=true}
       if(data==='stop'){
         if(this.record && this.n)this.flush()
