@@ -493,7 +493,8 @@ async function load(){
    if(!file||file.size<=44){delete entries[k];reserved.add(sourceKey(k))}
   }
  }
- list();ui()
+ album=await readAlbum()
+ list();ui();renderAlbum()
 }
 function tapes(){
  const groups=new Map()
@@ -837,7 +838,7 @@ async function currentMp3(k,d=entries[k]){
  }catch{return null}
 }
 const job=text=>{$('mp3Status').textContent=text}
-async function encodeMp3(blob,handle,progress,tag){
+async function encodeMp3(blob,handle,progress,tag,bitrate=192){
  const writer=await handle.createWritable(),worker=new Worker('mp3-worker.js',{type:'module'})
  try{
   if(tag)await writer.write(tag)
@@ -850,7 +851,7 @@ async function encodeMp3(blob,handle,progress,tag){
     else if(data.type==='error')reject(Error(data.message))
     else if(data.type==='done')queue.then(resolve,reject)
    }
-   worker.postMessage({blob,bitrate:192})
+   worker.postMessage({blob,bitrate})
   })
   await writer.close()
  }catch(error){await writer.abort().catch(()=>{});throw error}
@@ -916,7 +917,8 @@ function tracksOf(d){
  list[0].Start=start
  return list
 }
-const signature=list=>JSON.stringify(list.map(t=>[t.Start,t.Title||'',t.Date||'',t.People||'',t.Notes||'',!!t.Skip]))
+const QUALITY=['Clear','OK','Hard to hear']
+const signature=list=>JSON.stringify(list.map(t=>[t.Start,t.Title||'',t.Date||'',t.People||'',t.Notes||'',!!t.Skip,t.Quality||'']))
 const tracksMade=d=>d.TracksMade&&d.TracksSig===signature(tracksOf(d))?d.TracksMade:0
 const trackEnd=(i,list=tracks,d=entries[editing])=>list[i+1]?.Start??visibleRange(d).end
 const offset=frame=>(frame-visibleRange(entries[editing]).start)/44100
@@ -987,7 +989,7 @@ function renderTracks(){
  tracks.forEach((t,i)=>{
   const from=offset(t.Start),to=offset(trackEnd(i)),words=spoken(d,from,to)
   const row=make('div',{className:'cutRow'}),n=t.Skip?'–':++number
-  row.dataset.color=i%4;row.dataset.on=String(i===picked);row.dataset.skip=String(!!t.Skip)
+  row.dataset.color=i%4;row.dataset.on=String(i===picked);row.dataset.skip=String(!!t.Skip);row.dataset.album=String(inAlbum(editing,i)>=0)
   row.onfocusin=row.onpointerdown=()=>{if(picked!==i)pickTrack(i)}
   const field=(name,placeholder)=>{
    const long=name==='Notes',input=make(long?'textarea':'input',{value:t[name]||'',placeholder,maxLength:long?2000:300,className:'hand'})
@@ -995,13 +997,21 @@ function renderTracks(){
    input.oninput=()=>{t[name]=input.value;queueTracks()}
    return input
   }
+  const quality=()=>{
+   const select=make('select',{className:'quality',onchange:()=>{t.Quality=select.dataset.q=select.value;queueTracks()}})
+   for(const [value,text] of [['','Quality?'],...QUALITY.map(q=>[q,q])])select.append(make('option',{value,textContent:text}))
+   select.value=t.Quality||'';select.dataset.q=select.value
+   select.setAttribute('aria-label','Sound quality, track '+(i+1))
+   return select
+  }
   const main=make('div',{className:'cutMain'}),play=make('button',{textContent:'Play',className:'play',onclick:()=>playTrack(i)})
   const heard=words.find(line=>realWords(line.text))?.text.split(/\s+/).slice(0,6).join(' ')
   main.append(make('b',{textContent:n}),t.Skip?make('span',{textContent:'Skipped. It stays in the original.'}):field('Title',heard?'“'+heard+'…”':'Name this track'),
-   t.Skip?'':field('Date','date'),make('time',{textContent:timecode(Math.round(to-from))}),play)
+   t.Skip?'':field('Date',d.Date||'date'),t.Skip?'':quality(),make('time',{textContent:timecode(Math.round(to-from))}),play)
   const more=make('div',{className:'cutMore'}),tools=make('nav',{})
-  if(!t.Skip)more.append(field('People','who’s on it?'),field('Notes','notes'))
+  if(!t.Skip)more.append(field('People',d.People||'who’s on it?'),field('Notes','notes'))
   if(i)tools.append(make('button',{textContent:'Join to previous',onclick:()=>joinTrack(i)}))
+  if(!t.Skip)tools.append(make('button',{textContent:inAlbum(editing,i)<0?'Add to album':'Remove from album',onclick:()=>toggleAlbum(editing,i)}))
   tools.append(make('button',{textContent:t.Skip?'Keep this part':'Skip this part',onclick:()=>changeTracks(tracks.map((x,n)=>n===i?{...x,Skip:!x.Skip}:x),i)}))
   more.append(tools)
   if(words.length){
@@ -1254,7 +1264,7 @@ $('makeTracks').onclick=async()=>{
    const end=trackEnd(list.indexOf(t),list,d),audio=pcmData.slice((t.Start-start)*4,(end-start)*4)
    const name=(t.Title||(keep.length===1&&d.Title)||'Untitled').trim(),number=String(n+1).padStart(2,'0')
    const file=await dir.getFileHandle(number+' '+name.replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-').replace(/[. ]+$/,'').slice(0,100)+'.mp3',{create:true})
-   const tag=id3({title:name,album:side+(d.Title?': '+d.Title:''),artist:t.People||d.People||'Family Tapes',year:(t.Date||d.Date||'').match(/\b(?:19|20)\d\d\b/)?.[0],track:(n+1)+'/'+keep.length,comment:[t.Date||d.Date,t.Notes].filter(Boolean).join(' · ')})
+   const tag=id3({title:name,album:side+(d.Title?': '+d.Title:''),artist:t.People||d.People||'Family Tapes',year:(t.Date||d.Date||'').match(/\b(?:19|20)\d\d\b/)?.[0],track:(n+1)+'/'+keep.length,comment:[t.Date||d.Date,t.Quality,t.Notes].filter(Boolean).join(' · ')})
    await encodeMp3(new Blob([header(audio.size,44100),audio],{type:'audio/wav'}),file,done=>job(side+': track '+(n+1)+' of '+keep.length+', '+done+'%'),tag)
   }
   await patch(k,{TracksMade:keep.length,TracksSig:signature(list)})
@@ -1359,6 +1369,13 @@ $('waveform').onclick=e=>{
  playUntil=null;$('player').currentTime=at
  pickTrack(Math.max(0,tracks.findLastIndex(t=>t.Start<=frame)))
 }
+// Show the time under the mouse, so you can see where a click will land.
+$('waveform').onpointermove=e=>{
+ const box=$('waveform').getBoundingClientRect(),duration=$('player').duration||0,x=e.clientX-box.left
+ $('hoverAt').hidden=!duration
+ $('hoverAt').style.left=x+'px';$('hoverAt').dataset.flip=String(x>box.width-60);$('hoverAt').textContent=timecode(x/box.width*duration)
+}
+$('waveform').onpointerleave=()=>{$('hoverAt').hidden=true}
 function playhead(){
  const player=$('player'),now=player.currentTime||0,duration=player.duration||0
  $('playhead').style.left=(duration?now/duration*100:0)+'%'
@@ -1911,3 +1928,273 @@ on('clearArchive',async()=>{
   list();ui();say('Archive cleared.')
  }finally{busy=false;ui()}
 })
+
+// The album points into the original recordings: side + a frame inside the track (its middle, so small
+// cut adjustments don't lose it). Audio is only cut on export.
+let album={Title:'',Intro:'',Items:[]},albumTimer,albumAudio=new Audio(),albumUrl='',albumKey='',albumIndex=-1,exporting=false
+const blankAlbum=()=>({Title:'',Intro:'',Items:[]})
+async function readAlbum(){
+ const file=await optionalFile(root,'album.json')
+ try{return file?{...blankAlbum(),...JSON.parse(await file.text())}:blankAlbum()}
+ catch{say('Unreadable album.json. It was left as it is.',true);return blankAlbum()}
+}
+function saveAlbum(){
+ clearTimeout(albumTimer)
+ const home=root
+ albumTimer=setTimeout(async()=>{
+  try{const w=await (await home.getFileHandle('album.json',{create:true})).createWritable();await w.write(JSON.stringify(album,null,2));await w.close()}
+  catch(e){$('albumStatus').textContent='Album not saved. '+e.message}
+ },300)
+ renderAlbumButton()
+}
+function placeOf(item){
+ const d=entries[item.Key]
+ if(!d)return null
+ const list=item.Key===editing?tracks:tracksOf(d),i=list.findLastIndex(t=>t.Start<=item.At)
+ if(i<0)return null
+ const {start:from,end:last}=visibleRange(d),end=list[i+1]?.Start??last
+ return item.At<last?{d,t:list[i],i,start:list[i].Start,end,from}:null
+}
+const inAlbum=(k,i)=>album.Items.findIndex(x=>x.Key===k&&placeOf(x)?.i===i)
+function toggleAlbum(k,i){
+ const n=inAlbum(k,i)
+ if(n<0)album.Items.push({Key:k,At:Math.round((tracks[i].Start+trackEnd(i))/2),Name:'',Context:''})
+ else album.Items.splice(n,1)
+ saveAlbum();renderTracks();renderAlbum()
+}
+function renderAlbumButton(){
+ $('albumOpen').hidden=!root
+ $('albumOpen').textContent='Album · '+album.Items.length+(album.Items.length===1?' track':' tracks')
+}
+// Earliest year, then month or season; undated last.
+function when(date=''){
+ const year=date.match(/\b(?:19|20)\d\d\b/)
+ if(!year)return Infinity
+ const months=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'],lower=date.toLowerCase()
+ const month=months.findIndex(m=>lower.includes(m)),season={spring:3,summer:6,fall:9,autumn:9,winter:12,christmas:12}
+ const s=Object.keys(season).find(w=>lower.includes(w))
+ return Number(year[0])*100+(month>=0?month+1:s?season[s]:0)
+}
+const itemDate=p=>p?p.t.Date||p.d.Date||'':''
+function renderAlbum(){
+ renderAlbumButton()
+ const make=(tag,props)=>Object.assign(document.createElement(tag),props),ol=$('albumItems')
+ if(document.activeElement!==$('albumTitle'))$('albumTitle').value=album.Title||''
+ if(document.activeElement!==$('albumIntro'))$('albumIntro').value=album.Intro||''
+ ol.replaceChildren()
+ album.Items.forEach((x,n)=>{
+  const p=placeOf(x),li=make('li',{className:'albumItem'})
+  if(!p){
+   li.append(make('span',{textContent:'This track is no longer there ('+x.Key+'). Remove it, or add it again from the tape.'}),
+    make('button',{textContent:'Remove',onclick:()=>{album.Items.splice(n,1);saveAlbum();renderAlbum();renderTracks()}}))
+   ol.append(li);return
+  }
+  const {d,t}=p,name=make('input',{className:'hand',value:x.Name||'',placeholder:t.Title||d.Title||'Name this track',maxLength:200})
+  name.setAttribute('aria-label','Album name for track '+(n+1))
+  name.oninput=()=>{x.Name=name.value;saveAlbum()}
+  const context=make('textarea',{className:'hand',value:x.Context||'',placeholder:'context: who, where, why it matters',maxLength:2000})
+  context.setAttribute('aria-label','Context for track '+(n+1))
+  context.oninput=()=>{x.Context=context.value;saveAlbum()}
+  const move=by=>{const to=n+by;if(to<0||to>=album.Items.length)return;[album.Items[n],album.Items[to]]=[album.Items[to],album.Items[n]];saveAlbum();renderAlbum()}
+  const meta=[itemDate(p)||'no date',t.People||d.People,t.Quality,title(label(x.Key))+', '+timecode((p.start-p.from)/44100)+'–'+timecode((p.end-p.from)/44100)].filter(Boolean).join(' · ')
+  const tools=make('nav',{})
+  tools.append(make('button',{textContent:'↑',title:'Move up',disabled:!n,onclick:()=>move(-1)}),make('button',{textContent:'↓',title:'Move down',disabled:n===album.Items.length-1,onclick:()=>move(1)}),
+   make('button',{textContent:'Play',onclick:()=>playAlbumItem(x).catch(e=>{$('albumStatus').textContent=e.message})}),
+   make('button',{textContent:'Remove',onclick:()=>{album.Items.splice(n,1);saveAlbum();renderAlbum();renderTracks()}}))
+  // Drag by the number to reorder; text boxes stay selectable.
+  const handle=make('b',{textContent:n+1,title:'Drag to reorder',className:'grip'})
+  handle.onpointerdown=()=>{li.draggable=true}
+  li.ondragstart=e=>{e.dataTransfer.setData('text/plain',String(n));e.dataTransfer.effectAllowed='move';li.dataset.dragging='true'}
+  li.ondragend=()=>{li.draggable=false;delete li.dataset.dragging}
+  li.ondragover=e=>{e.preventDefault();li.dataset.over='true'}
+  li.ondragleave=()=>{delete li.dataset.over}
+  li.ondrop=e=>{
+   e.preventDefault();delete li.dataset.over
+   const from=Number(e.dataTransfer.getData('text/plain'))
+   if(Number.isNaN(from)||from===n)return
+   const [moved]=album.Items.splice(from,1);album.Items.splice(n,0,moved)
+   saveAlbum();renderAlbum()
+  }
+  // Fix where this track starts and ends without leaving the album. Listen to each edge, nudge half a second.
+  const edges=make('nav',{className:'edges'}),half=.5
+  const edge=(label,which)=>{
+   const listen=make('button',{textContent:'▶ '+label,title:'Listen to the '+label,onclick:()=>playEdge(x,which).catch(e=>{$('albumStatus').textContent=e.message})})
+   edges.append(make('span',{textContent:label[0].toUpperCase()+label.slice(1)}),
+    make('button',{textContent:'−½s',title:'Move the '+label+' earlier',onclick:()=>nudge(x,which,-half)}),listen,
+    make('button',{textContent:'+½s',title:'Move the '+label+' later',onclick:()=>nudge(x,which,half)}))
+  }
+  edge('start','start');edge('end','end')
+  li.append(handle,name,make('small',{textContent:meta}),context,edges,tools)
+  ol.append(li)
+ })
+ $('albumCount').textContent=album.Items.length?'':'Add tracks with “Add to album” on any tape’s track list.'
+ $('albumExport').disabled=$('albumWeb').disabled=exporting||!album.Items.some(placeOf)
+}
+async function playAlbumItem(x){
+ const p=placeOf(x)
+ if(!p)return
+ albumIndex=album.Items.indexOf(x)
+ albumAudio.pause()
+ // Reuse the loaded side when stepping within one tape.
+ if(albumKey!==x.Key){
+  if(albumUrl)URL.revokeObjectURL(albumUrl)
+  albumUrl=URL.createObjectURL(await audioPart(x.Key));albumKey=x.Key;albumAudio.src=albumUrl
+  await new Promise(r=>albumAudio.addEventListener('loadedmetadata',r,{once:true}))
+ }
+ albumAudio.currentTime=(p.start-p.from)/44100
+ // Play straight through the album, one track after another.
+ albumAudio.ontimeupdate=()=>{
+  if(albumAudio.currentTime<(p.end-p.from)/44100)return renderNow()
+  albumAudio.pause();stepAlbum(1).catch(()=>{})
+ }
+ await albumAudio.play()
+}
+// A modal dialog makes the page behind it inert, so the bar moves inside while the album is open.
+$('albumOpen').onclick=()=>{renderAlbum();$('album').append($('nowPlaying'));$('album').showModal()}
+$('album').onclose=()=>document.body.append($('nowPlaying'))
+$('albumTitle').oninput=()=>{album.Title=$('albumTitle').value;saveAlbum()}
+$('albumIntro').oninput=()=>{album.Intro=$('albumIntro').value;saveAlbum()}
+$('albumSort').onclick=()=>{
+ const order=x=>[when(itemDate(placeOf(x))),x.Key,x.At]
+ album.Items.sort((a,b)=>{const [x,y]=[order(a),order(b)];return x[0]-y[0]||x[1].localeCompare(y[1])||x[2]-y[2]})
+ saveAlbum();renderAlbum()
+}
+const escape=text=>String(text).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c])
+// The web page: plain HTML with one player per track, ready to upload as is. No scripts.
+function albumPage(name,intro,rows){
+ return `<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>${escape(name)}</title>
+<style>body{font:17px/1.5 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:32px 20px 64px;color:#1b0f3b;background:#fbf8ff}h1{font-size:34px;line-height:1.1;margin:0 0 12px}.intro{white-space:pre-wrap}
+ol{list-style:none;padding:0;display:grid;gap:18px;margin-top:28px}li{background:#fff;border-left:6px solid #00c9b7;border-radius:6px;padding:14px 18px;box-shadow:0 1px 3px #0001}
+h2{font-size:19px;margin:0}.meta{color:#5f5378;font-size:14px}.context{margin:6px 0 0;white-space:pre-wrap}audio{width:100%;margin-top:10px}.from{color:#5f5378;font-size:12px;margin-top:4px}</style>
+<h1>${escape(name)}</h1>${intro?`<p class="intro">${escape(intro)}</p>`:''}
+<ol>
+${rows.map(r=>`<li><h2>${r.number}. ${escape(r.name)}</h2>${r.meta?`<div class="meta">${escape(r.meta)}</div>`:''}${r.context?`<p class="context">${escape(r.context)}</p>`:''}
+<audio controls preload="none" src="${r.file}"></audio><div class="from">From ${escape(r.origin)}</div></li>`).join('\n')}
+</ol>
+`
+}
+// web: 128 kbps copies with short file names and an index.html, in a folder of their own.
+async function exportAlbum(web){
+ if(exporting)return
+ exporting=true;renderAlbum()
+ const status=text=>{$('albumStatus').textContent=text}
+ try{
+  if(browserMode())throw Error('Choose an archive folder first, so you can find the files.')
+  await flushTracks()
+  const items=album.Items.map(x=>({x,p:placeOf(x)})).filter(o=>o.p&&!o.p.t.Skip),count=items.length
+  if(!count)throw Error('Add some tracks first.')
+  const safe=text=>text.replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-').replace(/[. ]+$/,'').slice(0,100)||'Untitled'
+  const name=(album.Title||'Family Tapes').trim(),folder=safe(name)+(web?' (web)':'')
+  const dir=await (await root.getDirectoryHandle('Album',{create:true})).getDirectoryHandle(folder,{create:true})
+  // Replace only what an earlier export made.
+  for(const file of await Array.fromAsync(dir.keys()))if(/^\d\d+[ .].*mp3$|^\d\d+\.mp3$/.test(file)||file==='Liner notes.txt'||file==='index.html')await dir.removeEntry(file)
+  const notes=[name,'='.repeat(name.length),'',...(album.Intro?.trim()?[album.Intro.trim(),'']:[])],rows=[],audio=new Map()
+  for(const [n,{x,p}] of items.entries()){
+   const {d,t}=p,trackName=(x.Name||t.Title||d.Title||'Untitled').trim(),date=t.Date||d.Date||'',people=t.People||d.People||''
+   const origin=title(label(x.Key))+(d.Title?' (“'+d.Title+'”)':'')+', '+timecode((p.start-p.from)/44100)+'–'+timecode((p.end-p.from)/44100)
+   if(!audio.has(x.Key)){audio.clear();audio.set(x.Key,await pcm(x.Key))}
+   const part=audio.get(x.Key).slice((p.start-p.from)*4,(p.end-p.from)*4),number=String(n+1).padStart(2,'0')
+   const tag=id3({title:trackName,album:name,artist:people||'Family Tapes',year:date.match(/\b(?:19|20)\d\d\b/)?.[0],track:(n+1)+'/'+count,comment:[date,x.Context,'From '+origin].filter(Boolean).join(' · ')})
+   const fileName=web?number+'.mp3':number+' '+safe(trackName)+'.mp3'
+   const file=await dir.getFileHandle(fileName,{create:true})
+   await encodeMp3(new Blob([header(part.size,44100),part],{type:'audio/wav'}),file,done=>status('Track '+(n+1)+' of '+count+', '+done+'%'),tag,web?128:192)
+   rows.push({number:n+1,name:trackName,meta:[date,people].filter(Boolean).join(' · '),context:x.Context?.trim(),origin,file:fileName})
+   notes.push(number+'. '+trackName,...[[date,people,t.Quality].filter(Boolean).join(' · ')].filter(Boolean).map(l=>'    '+l),...(x.Context?.trim()?['    '+x.Context.trim().replace(/\n/g,'\n    ')]:[]),'    From '+origin+', '+sourceKey(x.Key)+'.wav','')
+  }
+  const write=async(fileName,text)=>{const w=await (await dir.getFileHandle(fileName,{create:true})).createWritable();await w.write(text);await w.close()}
+  await write('Liner notes.txt',notes.join('\n'))
+  if(web)await write('index.html',albumPage(name,album.Intro?.trim(),rows))
+  status('Exported '+count+(count===1?' track':' tracks')+' to '+root.name+' / Album / '+folder+'.')
+ }catch(e){status('Export not finished. '+e.message)}
+ finally{exporting=false;renderAlbum()}
+}
+$('albumExport').onclick=()=>exportAlbum(false)
+$('albumWeb').onclick=()=>exportAlbum(true)
+
+// One bar for whatever is playing: the tape being cut, or the album.
+let nowSource=''
+const activeAudio=()=>nowSource==='album'?albumAudio:$('player')
+for(const [source,audio] of [['tape',$('player')],['album',albumAudio]]){
+ audio.addEventListener('play',()=>{nowSource=source;(source==='album'?$('player'):albumAudio).pause();renderNow()})
+ for(const event of ['pause','timeupdate','seeked'])audio.addEventListener(event,renderNow)
+}
+// Where we are: which track, its index and its start/end in seconds of the audio element.
+function nowTrack(){
+ if(nowSource==='album'){
+  const x=album.Items[albumIndex],p=x&&placeOf(x)
+  if(!p||albumKey!==x.Key)return null
+  return {name:x.Name||p.t.Title||p.d.Title||'Untitled',where:'Album · '+(albumIndex+1)+' of '+album.Items.length,from:(p.start-p.from)/44100,to:(p.end-p.from)/44100}
+ }
+ if(nowSource!=='tape'||!editing||!tracks.length)return null
+ const now=$('player').currentTime,i=Math.max(0,tracks.findLastIndex(t=>offset(t.Start)<=now+.001))
+ return {name:tracks[i].Title||'Track '+(i+1),where:title(label(editing))+' · track '+(i+1)+' of '+tracks.length,from:offset(tracks[i].Start),to:offset(trackEnd(i)),i}
+}
+function renderNow(){
+ const t=nowTrack(),audio=activeAudio()
+ $('nowPlaying').hidden=!t
+ if(!t)return
+ $('npTitle').textContent=t.name;$('npWhere').textContent=t.where
+ $('npToggle').textContent=audio.paused?'Play':'Pause'
+ $('npTime').textContent=timecode(Math.max(0,audio.currentTime-t.from))+' / '+timecode(t.to-t.from)
+ $('npPrev').disabled=nowSource==='album'?albumIndex<=0&&audio.currentTime-t.from<3:t.i===0&&audio.currentTime-t.from<3
+ $('npNext').disabled=nowSource==='album'?albumIndex>=album.Items.length-1:!tracks.slice(t.i+1).some(x=>!x.Skip)
+}
+async function stepAlbum(by){
+ for(let n=albumIndex+by;n>=0&&n<album.Items.length;n+=by)if(placeOf(album.Items[n])&&!placeOf(album.Items[n]).t.Skip)return playAlbumItem(album.Items[n])
+ renderNow()
+}
+function stepTape(by){
+ const t=nowTrack()
+ let j=t.i
+ if(by<0&&$('player').currentTime-t.from>3)j=t.i
+ else for(j=t.i+by;j>=0&&j<tracks.length&&tracks[j].Skip;j+=by);
+ if(j<0||j>=tracks.length)return
+ playUntil=null;pickTrack(j);$('player').currentTime=offset(tracks[j].Start);$('player').play().catch(()=>{})
+}
+function step(by){
+ const t=nowTrack()
+ if(!t)return
+ if(nowSource==='tape')return stepTape(by)
+ if(by<0&&albumAudio.currentTime-t.from>3){albumAudio.currentTime=t.from;return albumAudio.play().catch(()=>{})}
+ stepAlbum(by).catch(e=>{$('albumStatus').textContent=e.message})
+}
+$('npToggle').onclick=()=>{
+ if(nowSource==='tape')return $('play').onclick()
+ albumAudio.paused?albumAudio.play().catch(()=>{}):albumAudio.pause()
+}
+$('npPrev').onclick=()=>step(-1)
+$('npNext').onclick=()=>step(1)
+
+// Moving an edge moves the cut it sits on, so the neighbouring track changes too, as on the tape itself.
+// At the very start or end of a side there is no neighbour: a skipped part is added or shrunk instead.
+async function nudge(x,which,seconds){
+ const p=placeOf(x)
+ if(!p)return
+ const list=(x.Key===editing?tracks:tracksOf(p.d)).map(t=>({...t})),i=p.i,by=Math.round(seconds*44100),gap=44100
+ let at
+ if(which==='start'){
+  if(i===0){if(by<=0)return;list.splice(0,0,{Start:list[0].Start,Title:'',Skip:true});at=1}else at=i
+ }else{
+  if(i===list.length-1){if(by>=0)return;list.push({Start:p.end,Title:'',Skip:true})}
+  at=i+1
+ }
+ const prev=list[at-1].Start,next=list[at+1]?.Start??p.end
+ list[at].Start=Math.max(prev+gap,Math.min(next-gap,list[at].Start+by))
+ // Keep the album pointing inside this track.
+ const mine=which==='start'?at:at-1,end=list[mine+1]?.Start??p.end
+ x.At=Math.round((list[mine].Start+end)/2)
+ if(x.Key===editing)changeTracks(list,picked)
+ else await patch(x.Key,{Tracks:list})
+ saveAlbum();renderAlbum()
+ playEdge(x,which).catch(()=>{})
+}
+// Play 4 seconds into the start, or the last 4 seconds up to the end.
+async function playEdge(x,which){
+ await playAlbumItem(x)
+ const p=placeOf(x),from=(p.start-p.from)/44100,to=(p.end-p.from)/44100
+ albumAudio.currentTime=which==='start'?from:Math.max(from,to-4)
+ const stopAt=which==='start'?Math.min(to,from+4):to
+ albumAudio.ontimeupdate=()=>{if(albumAudio.currentTime>=stopAt)albumAudio.pause();renderNow()}
+}

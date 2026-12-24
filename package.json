@@ -4,6 +4,7 @@
   "scripts": {
     "dev": "wrangler pages dev",
     "dev:static": "serve .",
+    "dev:tapes": "python3 -m http.server 8766 --bind 127.0.0.1 --directory family-tapes",
     "tracks:fetch": "uv run --with SpotAPI --with pymongo --with redis --with websockets 1001-albums/pipeline/scripts/fetch-1001-tracks.py --catalog book --output 1001-albums/pipeline/data/book-tracks-data.json",
     "tracks:fetch:user": "uv run --with SpotAPI --with pymongo --with redis --with websockets 1001-albums/pipeline/scripts/fetch-1001-tracks.py --catalog user --output 1001-albums/pipeline/data/user-tracks-data.json",
     "tracks:images": "uv run 1001-albums/pipeline/scripts/sync-upstream-images.py",

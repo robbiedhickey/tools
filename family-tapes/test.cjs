@@ -179,6 +179,8 @@ const server=http.createServer((q,r)=>{
  await page.evaluate(()=>{const b=document.querySelector('#cutStops');if(b.textContent!=='Cut at all 2 stops')throw Error(b.textContent)})
  await page.getByLabel('Cut at 00:01').click();await count(3);assert.strictEqual(await page.locator('#stopMarks button').count(),1)
  await page.click('#undoCut');await page.evaluate(()=>{stops=keptStops;renderTracks()});assert.strictEqual(await rows.count(),2)
+ {const b=await page.locator('#waveform').boundingBox();await page.mouse.move(b.x+b.width*.5,b.y+60)
+  assert.match(await page.textContent('#hoverAt'),/^00:0[45]$/,'hover shows the time under the mouse')}
  await shot('6-cutting')
  const sizeBefore=await page.evaluate(async()=>(await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Picked')).getDirectoryHandle('T0001')).getFileHandle('T0001-A.wav')).getFile()).size)
  const make=async()=>{
@@ -201,6 +203,46 @@ const server=http.createServer((q,r)=>{
  await page.reload();await page.waitForSelector('#editor:not([hidden])');assert.strictEqual(await rows.count(),2)
  assert.strictEqual(await rows.nth(0).locator('input').first().inputValue(),'Opening / presents')
  assert.strictEqual(await page.inputValue('#speechModel'),'off','model choice is remembered')
+ // The playing bar names the track and skips over skipped parts.
+ await rows.nth(0).locator('.play').click();await page.waitForSelector('#nowPlaying:not([hidden])')
+ assert.strictEqual(await page.textContent('#npTitle'),'Opening / presents');assert.match(await page.textContent('#npWhere'),/Tape 1 · Side A · track 1 of 2/)
+ assert(await page.isDisabled('#npNext'),'only skipped tracks follow');await page.click('#npToggle');await page.waitForSelector('#npToggle:has-text("Play")')
+ // The album points into the original; only export cuts audio.
+ await rows.nth(0).locator('time').click();await rows.nth(0).getByText('Add to album').click()
+ assert.strictEqual(await rows.nth(0).getAttribute('data-album'),'true');assert.strictEqual(await page.textContent('#albumOpen'),'Album · 1 track')
+ await page.click('#albumOpen');await page.fill('#albumTitle','Christmas');await page.locator('.albumItem textarea').fill('Opening presents at home')
+ assert.match(await page.textContent('.albumItem small'),/Dec 1987.*Tape 1 · Side A, 00:00/)
+ assert.strictEqual(await page.getAttribute('.albumItem .grip','title'),'Drag to reorder')
+ // Edges can be fixed from the album: moving the end later is refused on the last part, earlier adds a skipped tail.
+ {const end=()=>page.evaluate(()=>{const p=placeOf(album.Items[0]);return (p.end-p.from)/44100})
+  const before=await end();await page.click('.albumItem .edges button[title="Move the end earlier"]');await page.waitForTimeout(300)
+  assert(Math.abs(await end()-(before-1))<.6,'end moved earlier');assert.strictEqual(await page.evaluate(()=>tracks.at(-1).Skip),true)
+  await page.click('#album #npToggle').catch(()=>{})}
+ await page.evaluate(()=>{album.Items.push({...album.Items[0],Name:'Second'});renderAlbum()})
+ await page.locator('.albumItem .grip').nth(1).dragTo(page.locator('.albumItem').nth(0))
+ assert.deepStrictEqual(await page.evaluate(()=>album.Items.map(x=>x.Name)),['Second',''],'drag reorders')
+ await page.evaluate(()=>{album.Items.splice(0,1);renderAlbum()})
+ await page.locator('.albumItem').getByText('Play').click();await page.waitForSelector('#album #nowPlaying:has-text("Album · 1 of 1")')
+ await page.click('#album #npToggle');await page.waitForSelector('#album #npToggle:has-text("Play")')
+ await page.waitForTimeout(500);await shot('14-album')
+ await page.click('#albumExport');await page.waitForSelector('#albumStatus:has-text("Exported 1 track")',{timeout:20000})
+ const album=await page.evaluate(async()=>{
+  const dir=await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Picked')).getDirectoryHandle('Album')).getDirectoryHandle('Christmas'),out={}
+  for await(const [name,h] of dir.entries())out[name]=name.endsWith('.txt')?await (await h.getFile()).text():(await h.getFile()).size
+  return out
+ })
+ assert.deepStrictEqual(Object.keys(album).sort(),['01 Opening - presents.mp3','Liner notes.txt']);assert(album['01 Opening - presents.mp3']>1000)
+ assert.match(album['Liner notes.txt'],/01\. Opening \/ presents[\s\S]*Opening presents at home[\s\S]*From Tape 1 · Side A/)
+ await page.click('#albumWeb');await page.waitForSelector('#albumStatus:has-text("Christmas (web)")',{timeout:20000})
+ const web=await page.evaluate(async()=>{
+  const dir=await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Picked')).getDirectoryHandle('Album')).getDirectoryHandle('Christmas (web)'),out={}
+  for await(const [name,h] of dir.entries())out[name]=name.endsWith('.mp3')?(await h.getFile()).size:await (await h.getFile()).text()
+  return out
+ })
+ assert.deepStrictEqual(Object.keys(web).sort(),['01.mp3','Liner notes.txt','index.html'])
+ assert(web['01.mp3']<album['01 Opening - presents.mp3'],'web copy is smaller')
+ assert.match(web['index.html'],/Opening presents at home[\s\S]*<audio controls preload="none" src="01.mp3">/)
+ await page.keyboard.press('Escape');await page.reload();await page.waitForSelector('#albumOpen:has-text("Album · 1 track")')
  }),
  scenario('redo',async({page,state,shot,tape,json})=>{
  await page.evaluate(()=>{document.querySelector('#settings').open=true})

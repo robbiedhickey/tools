@@ -20,10 +20,26 @@
 <li><b>Write down what you know.</b> Add a title or notes before, during or after. You can leave them blank.</li>
 <li><b>Flip or swap the tape.</b> A side ends after a long silence, or when you press Stop &amp; save. Load the next one and pick Flip, New tape or More of this side.</li>
 <li><b>Cut it into tracks later.</b> Click a tape in the rack, cut where one thing ends and the next begins, and name each part. Make tracks saves each one as an MP3.</li>
+<li><b>Gather the best into an album.</b> Press Add to album on any track, then open Album in the rack to order them, add context and export.</li>
 </ol>
 <p><b>Your original is safe.</b> Cutting never changes the full recording, so you can always cut it again.</p>
 <p><b>It stays with you.</b> Recordings are saved on this computer, and speech is turned into text here too. Nothing you record is uploaded.</p>
 </dialog>
+
+<dialog id="album" closedby="any" aria-labelledby="albumHead">
+<div class="line"><h2 id="albumHead">Album</h2><form method="dialog"><button>Close</button></form></div>
+<p>Tracks stay inside the original recordings until you export, so you can keep adjusting cuts. Export makes numbered MP3s and liner notes.</p>
+<label>Album name<input id="albumTitle" class="hand" maxlength="120" placeholder="Family Tapes" autocomplete="off"></label>
+<label>About this album<textarea id="albumIntro" class="hand" maxlength="4000" placeholder="who it’s for, where the tapes came from"></textarea></label>
+<nav><button id="albumSort">Sort by date</button><small id="albumCount"></small></nav>
+<ol id="albumItems"></ol>
+<nav><button id="albumExport" class="primary">Export album</button><button id="albumWeb" title="Smaller 128 kbps copies and a web page, ready to upload">Export web page</button><small id="albumStatus" role="status"></small></nav>
+</dialog>
+
+<div id="nowPlaying" hidden aria-label="Now playing">
+<button id="npPrev" aria-label="Previous track" title="Previous track">⏮</button><button id="npToggle" class="primary">Pause</button><button id="npNext" aria-label="Next track" title="Next track">⏭</button>
+<div id="npText"><b id="npTitle"></b><small id="npWhere"></small></div><span id="npTime"></span>
+</div>
 
 <div id="interruption" hidden role="alert"><span id="interruptionText"></span><button id="dismissInterruption">Dismiss</button></div>
 
@@ -42,6 +58,7 @@
 <input id="search" type="search" placeholder="Search names and transcripts" aria-label="Search tapes">
 <div id="reservedNotice" hidden><span id="reservedText"></span><button id="removeReserved">Remove empty files</button></div>
 <div id="library"></div><p id="empty">Opening archive…</p>
+<button id="albumOpen" hidden></button>
 <p id="mp3Status" role="status"></p>
 <button id="redo" hidden></button><p id="redoStatus" role="status"></p>
 <details><summary>Archive settings</summary><small id="locationLabel">Opening…</small><div id="moveStatus" role="status"></div><nav><button id="browserArchive" hidden>Use Chrome archive</button><button id="clearArchive">Delete everything</button></nav></details>
@@ -104,7 +121,7 @@
 <nav><button class="primary" id="save">Save</button><button id="speech">Transcribe again</button><button id="cancel" hidden>Cancel transcription</button></nav>
 <small id="progress" role="status">Transcribed on this computer. Check names and quiet passages.</small>
 </details>
-<div id="waveScroll"><div id="waveInner"><canvas id="waveform" role="img" aria-label="Waveform. Click to jump."></canvas><div id="stopMarks"></div><div id="cuts"></div><div id="playhead"></div></div></div>
+<div id="waveScroll"><div id="waveInner"><canvas id="waveform" role="img" aria-label="Waveform. Click to jump."></canvas><div id="stopMarks"></div><div id="cuts"></div><div id="playhead"></div><div id="hoverAt" hidden></div></div></div>
 <nav id="cutBar"><button id="play" class="primary">Play</button><span id="playTime">00:00 / 00:00</span><button id="boost" aria-pressed="false" title="Makes quiet parts much louder while you listen. The recording does not change.">Boost</button><button id="cutHere">Cut here</button><button id="findGaps">Find the gaps</button><button id="undoCut">Undo</button><label>Zoom<input id="zoom" type="range" min="0" max="4" step="0.5" value="0"></label></nav>
 <div id="stops" hidden><strong>Suggested: recorder stops to cut at, and very quiet parts to check</strong><div id="stopList"></div><button id="cutStops"></button></div>
 <audio id="player" hidden></audio>
