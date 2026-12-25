@@ -70,7 +70,7 @@ def main():
                      '-metadata', f'title={track_name}', '-metadata', f'album={name}', '-metadata', f'artist={people or "Family Tapes"}',
                      '-metadata', f'track={n}/{count}', '-metadata', f'comment={comment}',
                      *(['-metadata', f'date={year[0]}'] if year else []), str(out / file)])
-        rows.append(dict(number=n, seconds=length, name=track_name, meta=' · '.join(v for v in [date, people] if v),
+        rows.append(dict(number=n, seconds=length, people=who(people), name=track_name, meta=' · '.join(v for v in [date, people] if v),
                          context=(x.get('Context') or '').strip(), origin=origin, file=file))
         notes += [f'{n:02d}. {track_name}'] + [f'    {v}' for v in [' · '.join(v for v in [date, people, t.get('Quality')] if v)] if v]
         notes += ['    ' + x['Context'].strip().replace('\n', '\n    ')] if (x.get('Context') or '').strip() else []
@@ -84,18 +84,30 @@ def main():
     print(f'\nExported {count} tracks to {out}')
 
 
+def who(people):
+    """'Grandma Smith?, Adam' -> ['Grandma Smith', 'Adam']: one filter tab per person, guesses included."""
+    names = (p.replace('?', '').strip() for p in re.split(r',|&|\band\b', people))
+    return list(dict.fromkeys(n for n in names if n))
+
+
 def page(name, intro, rows):
     """Album page: one shared player that plays straight through, B-sides in their own section."""
     e = html.escape
     def card(r):
         title = re.sub(r'^B-side:\s*', '', r['name'])
-        return (f'<li data-src="{r["file"]}" data-title="{e(title)}"><button class="play" aria-label="Play {e(title)}"><span>{r["number"]}</span></button>'
+        return (f'<li data-src="{r["file"]}" data-title="{e(title)}" data-people="{e("|".join(r["people"]))}"><button class="play" aria-label="Play {e(title)}"><span>{r["number"]}</span></button>'
                 f'<div class="body"><h3>{e(title)}</h3>' + (f'<div class="meta">{e(r["meta"])}</div>' if r['meta'] else '')
                 + (f'<p class="context">{e(r["context"])}</p>' if r['context'] else '')
                 + f'<div class="from">{e(r["origin"])}</div></div><time>{timecode(r["seconds"])}</time></li>')
     main = [r for r in rows if not r['name'].startswith('B-side')]
     bside = [r for r in rows if r['name'].startswith('B-side')]
     total = sum(r['seconds'] for r in rows)
+    counts = {}
+    for r in rows:
+        for p in r['people']:
+            counts[p] = counts.get(p, 0) + 1
+    tabs = '<button class="on" data-who="">Everyone</button>' + ''.join(
+        f'<button data-who="{e(p)}">{e(p)} <small>{c}</small></button>' for p, c in sorted(counts.items(), key=lambda pc: (-pc[1], pc[0])))
     span = sorted(int(y) for r in rows for y in re.findall(r'\b(?:19|20)\d\d\b', r['meta']))
     years = f'{span[0]}–{span[-1]}' if span else ''
     sub = ' · '.join(v for v in [years, f'{len(rows)} recordings', f'{int(total // 3600)} h {int(total % 3600 // 60)} min'] if v)
@@ -106,12 +118,14 @@ def page(name, intro, rows):
 :root{{--ink:#1d1236;--soft:#6a5f80;--bg:#f7f2ea;--card:#fffdf9;--accent:#e2553f;--deep:#24124a;--line:#e8dfd2}}
 *{{box-sizing:border-box}}body{{margin:0;font:16px/1.5 system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--bg);padding-bottom:120px}}
 header{{background:var(--deep);color:#fff;padding:56px 20px 40px}}header>div,main{{max-width:760px;margin:0 auto}}
-.reel{{display:flex;gap:10px;margin-bottom:18px}}.reel i{{width:34px;height:34px;border-radius:50%;border:5px solid #f3c86a;display:block;position:relative}}
-.reel i::after{{content:"";position:absolute;inset:7px;border-radius:50%;background:#f3c86a}}body.playing .reel i{{animation:spin 2.4s linear infinite}}
-@keyframes spin{{to{{transform:rotate(360deg)}}}}@media (prefers-reduced-motion:reduce){{body.playing .reel i{{animation:none}}}}
+.tape{{display:block;margin-bottom:18px}}.tape .r{{transform-box:fill-box;transform-origin:center}}body.playing .tape .r{{animation:spin 2.4s linear infinite}}
+@keyframes spin{{to{{transform:rotate(360deg)}}}}@media (prefers-reduced-motion:reduce){{body.playing .tape .r{{animation:none}}}}
 h1{{font-size:clamp(32px,7vw,48px);line-height:1.05;margin:0 0 10px;letter-spacing:-.02em}}.sub{{color:#d8cdef}}.intro{{white-space:pre-wrap;margin:16px 0 0;color:#efe8ff}}
 #all{{margin-top:22px;background:var(--accent);color:#fff;border:0;border-radius:999px;padding:12px 22px;font:600 16px system-ui;cursor:pointer}}
-main{{padding:8px 12px}}h2{{font-size:14px;text-transform:uppercase;letter-spacing:.08em;color:var(--soft);margin:32px 8px 10px}}
+#who{{display:flex;flex-wrap:wrap;gap:8px;max-width:760px;margin:0 auto;padding:18px 12px 0}}
+#who button{{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 14px;font:600 14px system-ui;cursor:pointer}}
+#who button small{{color:var(--soft);font-weight:500;margin-left:2px}}#who button.on{{background:var(--deep);border-color:var(--deep);color:#fff}}#who button.on small{{color:#d8cdef}}
+li[hidden],section[hidden]{{display:none}}main{{padding:8px 12px}}h2{{font-size:14px;text-transform:uppercase;letter-spacing:.08em;color:var(--soft);margin:32px 8px 10px}}
 ol{{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}}
 li{{display:grid;grid-template-columns:44px 1fr auto;gap:14px;padding:14px;border-top:1px solid var(--line);align-items:start}}li:first-child{{border-top:0}}
 li.on{{background:#fff3df}}h3{{font-size:17px;margin:2px 0 0;line-height:1.3}}.meta{{color:var(--soft);font-size:14px}}.context{{margin:6px 0 0;font-size:15px;white-space:pre-wrap}}
@@ -121,31 +135,41 @@ li:hover .play span,li.on .play span{{display:none}}li:hover .play::before,li.on
 li.on .play{{background:var(--accent);border-color:var(--accent);color:#fff}}
 #bar{{position:fixed;left:0;right:0;bottom:0;background:var(--deep);color:#fff;padding:10px 16px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -4px 20px #0003}}
 #bar[hidden]{{display:none}}#bar>div{{max-width:760px;margin:0 auto;display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center}}
-.ctl{{display:flex;gap:6px;grid-row:span 2}}.ctl button{{width:40px;height:40px;border-radius:50%;border:0;background:#ffffff1f;color:#fff;font-size:15px;cursor:pointer}}
-.ctl #toggle{{background:var(--accent);width:46px;height:46px}}#now{{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+.ctl{{display:flex;gap:2px;align-items:center;grid-row:span 2}}.ctl button{{width:40px;height:40px;border-radius:50%;border:0;background:none;color:#d8cdef;cursor:pointer;display:grid;place-items:center;padding:0}}
+.ctl button:hover{{color:#fff;background:#ffffff14}}.ctl #toggle{{background:#fff;color:var(--deep);width:48px;height:48px;margin:0 4px}}.ctl #toggle:hover{{background:#f3c86a}}#now{{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 .seek{{display:flex;gap:10px;align-items:center;font-size:12px;font-variant-numeric:tabular-nums;color:#d8cdef}}input[type=range]{{flex:1;accent-color:var(--accent)}}
 button:focus-visible{{outline:3px solid #f3c86a;outline-offset:2px}}
 @media (max-width:520px){{li{{grid-template-columns:40px 1fr;gap:12px}}li time{{display:none}}.from{{display:none}}}}
 </style>
-<header><div><div class="reel" aria-hidden="true"><i></i><i></i></div><h1>{e(name)}</h1><div class="sub">{e(sub)}</div>
+<header><div><svg class="tape" viewBox="0 0 120 76" width="96" height="61" aria-hidden="true"><rect x="2" y="2" width="116" height="72" rx="6" fill="#5b3fa0"/><rect x="10" y="8" width="100" height="40" rx="3" fill="#f7f2ea"/><rect x="10" y="8" width="100" height="9" fill="#e2553f"/><rect x="30" y="23" width="60" height="20" rx="10" fill="#1d1236"/><g class="r"><circle cx="42" cy="33" r="7" fill="#f3c86a"/><path d="M42 27v12M36 33h12" stroke="#1d1236" stroke-width="2"/></g><g class="r"><circle cx="78" cy="33" r="7" fill="#f3c86a"/><path d="M78 27v12M72 33h12" stroke="#1d1236" stroke-width="2"/></g><path d="M26 74l6-16h56l6 16z" fill="#00000033"/><circle cx="40" cy="66" r="3" fill="#00000055"/><circle cx="80" cy="66" r="3" fill="#00000055"/></svg><h1>{e(name)}</h1><div class="sub">{e(sub)}</div>
 {f'<p class="intro">{e(intro)}</p>' if intro else ''}<button id="all">▶ Play from the start</button></div></header>
+<nav id="who" aria-label="Filter by person">{tabs}</nav>
 <main><h2>The recordings</h2><ol>{''.join(card(r) for r in main)}</ol>
-{f'<h2>B-sides</h2><ol>{"".join(card(r) for r in bside)}</ol>' if bside else ''}</main>
-<div id="bar" hidden><div><div class="ctl"><button id="prev" aria-label="Previous">⏮</button><button id="toggle" aria-label="Play or pause">▶</button><button id="next" aria-label="Next">⏭</button></div>
+{f'<section><h2>B-sides</h2><ol>{"".join(card(r) for r in bside)}</ol></section>' if bside else ''}</main>
+<div id="bar" hidden><div><div class="ctl"><button id="prev" aria-label="Previous"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 5h2v14H6zM20 5v14L9 12z" fill="currentColor"/></svg></button><button id="toggle" aria-label="Play"></button><button id="next" aria-label="Next"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M16 5h2v14h-2zM4 5v14l11-7z" fill="currentColor"/></svg></button></div>
 <div id="now"></div><div class="seek"><span id="at">0:00</span><input id="pos" type="range" min="0" max="1" step="any" value="0" aria-label="Position"><span id="len">0:00</span></div></div></div>
 <audio id="audio" preload="none"></audio>
 <script>
 const items=[...document.querySelectorAll('li')],a=document.getElementById('audio'),$=id=>document.getElementById(id);let cur=-1
+const ICON={{play:'<svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>',pause:'<svg viewBox="0 0 24 24" width="22" height="22"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>'}}
+$('toggle').innerHTML=ICON.play
 const t=s=>isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00'
 function play(i){{if(i<0||i>=items.length)return;if(i===cur){{a.paused?a.play():a.pause();return}}
  cur=i;items.forEach((li,n)=>li.classList.toggle('on',n===i));a.src=items[i].dataset.src;a.play();$('bar').hidden=false;$('now').textContent=items[i].dataset.title
  if('mediaSession'in navigator)navigator.mediaSession.metadata=new MediaMetadata({{title:items[i].dataset.title,album:document.title}})}}
 items.forEach((li,i)=>li.querySelector('.play').onclick=()=>play(i))
-$('all').onclick=()=>play(0);$('toggle').onclick=()=>play(cur);$('next').onclick=()=>play(cur+1);$('prev').onclick=()=>a.currentTime>3?a.currentTime=0:play(cur-1)
-a.onended=()=>play(cur+1);a.onplay=a.onpause=()=>{{const on=!a.paused;$('toggle').textContent=on?'❚❚':'▶';document.body.classList.toggle('playing',on);items[cur]?.classList.toggle('live',on)}}
+// Next/previous and play-through skip tracks hidden by the person filter.
+const step=d=>{{let i=cur+d;while(items[i]?.hidden)i+=d;play(i)}}
+$('all').onclick=()=>{{cur=-1;step(1)}};$('toggle').onclick=()=>play(cur);$('next').onclick=()=>step(1);$('prev').onclick=()=>a.currentTime>3?a.currentTime=0:step(-1)
+document.querySelectorAll('#who button').forEach(b=>b.onclick=()=>{{const w=b.dataset.who
+ document.querySelectorAll('#who button').forEach(x=>x.classList.toggle('on',x===b))
+ items.forEach(li=>li.hidden=!!w&&!li.dataset.people.split('|').includes(w))
+ document.querySelectorAll('main ol').forEach(ol=>{{const box=ol.closest('section')||ol;box.hidden=![...ol.children].some(li=>!li.hidden);if(!ol.closest('section'))ol.previousElementSibling.hidden=box.hidden}})
+ $('all').textContent=w?'▶ Play '+w+'’s recordings':'▶ Play from the start'}})
+a.onended=()=>step(1);a.onplay=a.onpause=()=>{{const on=!a.paused;$('toggle').innerHTML=on?ICON.pause:ICON.play;$('toggle').ariaLabel=on?'Pause':'Play';document.body.classList.toggle('playing',on);items[cur]?.classList.toggle('live',on)}}
 a.ontimeupdate=a.onloadedmetadata=()=>{{$('at').textContent=t(a.currentTime);$('len').textContent=t(a.duration);$('pos').max=a.duration||1;$('pos').value=a.currentTime}}
 $('pos').oninput=e=>a.currentTime=e.target.value
-if('mediaSession'in navigator){{navigator.mediaSession.setActionHandler('nexttrack',()=>play(cur+1));navigator.mediaSession.setActionHandler('previoustrack',()=>play(cur-1))}}
+if('mediaSession'in navigator){{navigator.mediaSession.setActionHandler('nexttrack',()=>step(1));navigator.mediaSession.setActionHandler('previoustrack',()=>step(-1))}}
 </script>
 """
 
