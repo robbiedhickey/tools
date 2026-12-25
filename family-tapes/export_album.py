@@ -70,7 +70,7 @@ def main():
                      '-metadata', f'title={track_name}', '-metadata', f'album={name}', '-metadata', f'artist={people or "Family Tapes"}',
                      '-metadata', f'track={n}/{count}', '-metadata', f'comment={comment}',
                      *(['-metadata', f'date={year[0]}'] if year else []), str(out / file)])
-        rows.append(dict(number=n, seconds=length, people=who(people), name=track_name, meta=' · '.join(v for v in [date, people] if v),
+        rows.append(dict(number=n, seconds=length, people=who(people), nice=f'{n:02d} {safe(track_name)}.mp3', name=track_name, meta=' · '.join(v for v in [date, people] if v),
                          context=(x.get('Context') or '').strip(), origin=origin, file=file))
         notes += [f'{n:02d}. {track_name}'] + [f'    {v}' for v in [' · '.join(v for v in [date, people, t.get('Quality')] if v)] if v]
         notes += ['    ' + x['Context'].strip().replace('\n', '\n    ')] if (x.get('Context') or '').strip() else []
@@ -79,6 +79,8 @@ def main():
         for n, _ in enumerate(pool.map(lambda j: subprocess.run(j, check=True), jobs), 1):
             print(f'\r{n}/{count} tracks', end='', flush=True)
     (out / 'Liner notes.txt').write_text('\n'.join(notes), encoding='utf-8')
+    for r in rows:
+        r['bytes'] = (out / r['file']).stat().st_size
     if web:
         (out / 'index.html').write_text(page(name, (album.get('Intro') or '').strip(), rows), encoding='utf-8')
     print(f'\nExported {count} tracks to {out}')
@@ -90,6 +92,9 @@ def who(people):
     return list(dict.fromkeys(n for n in names if n))
 
 
+DL = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+
+
 def page(name, intro, rows):
     """Album page: one shared player that plays straight through, B-sides in their own section."""
     e = html.escape
@@ -98,7 +103,8 @@ def page(name, intro, rows):
         return (f'<li data-src="{r["file"]}" data-title="{e(title)}" data-people="{e("|".join(r["people"]))}"><button class="play" aria-label="Play {e(title)}"><span>{r["number"]}</span></button>'
                 f'<div class="body"><h3>{e(title)}</h3>' + (f'<div class="meta">{e(r["meta"])}</div>' if r['meta'] else '')
                 + (f'<p class="context">{e(r["context"])}</p>' if r['context'] else '')
-                + f'<div class="from">{e(r["origin"])}</div></div><time>{timecode(r["seconds"])}</time></li>')
+                + f'<div class="from">{e(r["origin"])}</div></div><div class="side"><time>{timecode(r["seconds"])}</time>'
+                f'<a class="dl" href="{r["file"]}" download="{e(r["nice"])}" data-name="{e(r["nice"])}" aria-label="Download {e(title)}">{DL}</a></div></li>')
     main = [r for r in rows if not r['name'].startswith('B-side')]
     bside = [r for r in rows if r['name'].startswith('B-side')]
     total = sum(r['seconds'] for r in rows)
@@ -121,10 +127,13 @@ header{{background:var(--deep);color:#fff;padding:56px 20px 40px}}header>div,mai
 .tape{{display:block;margin-bottom:18px}}.tape .r{{transform-box:fill-box;transform-origin:center}}body.playing .tape .r{{animation:spin 2.4s linear infinite}}
 @keyframes spin{{to{{transform:rotate(360deg)}}}}@media (prefers-reduced-motion:reduce){{body.playing .tape .r{{animation:none}}}}
 h1{{font-size:clamp(32px,7vw,48px);line-height:1.05;margin:0 0 10px;letter-spacing:-.02em}}.sub{{color:#d8cdef}}.intro{{white-space:pre-wrap;margin:16px 0 0;color:#efe8ff}}
-#all{{margin-top:22px;background:var(--accent);color:#fff;border:0;border-radius:999px;padding:12px 22px;font:600 16px system-ui;cursor:pointer}}
+.acts{{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}}#zip{{display:inline-flex;align-items:center;gap:8px;background:#ffffff1f;color:#fff;border:0;border-radius:999px;padding:12px 20px;font:600 16px system-ui;cursor:pointer}}#zip:disabled{{opacity:.8;cursor:progress}}
+.side{{display:flex;flex-direction:column;align-items:flex-end;gap:6px}}.dl{{color:var(--soft);display:grid;place-items:center;width:36px;height:36px;border-radius:50%}}.dl:hover{{background:var(--line);color:var(--ink)}}
+#all{{background:var(--accent);color:#fff;border:0;border-radius:999px;padding:12px 22px;font:600 16px system-ui;cursor:pointer}}
 #who{{display:flex;flex-wrap:wrap;gap:8px;max-width:760px;margin:0 auto;padding:18px 12px 0}}
 #who button{{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 14px;font:600 14px system-ui;cursor:pointer}}
 #who button small{{color:var(--soft);font-weight:500;margin-left:2px}}#who button.on{{background:var(--deep);border-color:var(--deep);color:#fff}}#who button.on small{{color:#d8cdef}}
+@media (max-width:520px){{li{{grid-template-columns:40px 1fr auto}}.side time{{display:none}}}}
 li[hidden],section[hidden]{{display:none}}main{{padding:8px 12px}}h2{{font-size:14px;text-transform:uppercase;letter-spacing:.08em;color:var(--soft);margin:32px 8px 10px}}
 ol{{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}}
 li{{display:grid;grid-template-columns:44px 1fr auto;gap:14px;padding:14px;border-top:1px solid var(--line);align-items:start}}li:first-child{{border-top:0}}
@@ -139,10 +148,10 @@ li.on .play{{background:var(--accent);border-color:var(--accent);color:#fff}}
 .ctl button:hover{{color:#fff;background:#ffffff14}}.ctl #toggle{{background:#fff;color:var(--deep);width:48px;height:48px;margin:0 4px}}.ctl #toggle:hover{{background:#f3c86a}}#now{{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 .seek{{display:flex;gap:10px;align-items:center;font-size:12px;font-variant-numeric:tabular-nums;color:#d8cdef}}input[type=range]{{flex:1;accent-color:var(--accent)}}
 button:focus-visible{{outline:3px solid #f3c86a;outline-offset:2px}}
-@media (max-width:520px){{li{{grid-template-columns:40px 1fr;gap:12px}}li time{{display:none}}.from{{display:none}}}}
+@media (max-width:520px){{li{{gap:12px}}.from{{display:none}}}}
 </style>
 <header><div><svg class="tape" viewBox="0 0 120 76" width="96" height="61" aria-hidden="true"><rect x="2" y="2" width="116" height="72" rx="6" fill="#5b3fa0"/><rect x="10" y="8" width="100" height="40" rx="3" fill="#f7f2ea"/><rect x="10" y="8" width="100" height="9" fill="#e2553f"/><rect x="30" y="23" width="60" height="20" rx="10" fill="#1d1236"/><g class="r"><circle cx="42" cy="33" r="7" fill="#f3c86a"/><path d="M42 27v12M36 33h12" stroke="#1d1236" stroke-width="2"/></g><g class="r"><circle cx="78" cy="33" r="7" fill="#f3c86a"/><path d="M78 27v12M72 33h12" stroke="#1d1236" stroke-width="2"/></g><path d="M26 74l6-16h56l6 16z" fill="#00000033"/><circle cx="40" cy="66" r="3" fill="#00000055"/><circle cx="80" cy="66" r="3" fill="#00000055"/></svg><h1>{e(name)}</h1><div class="sub">{e(sub)}</div>
-{f'<p class="intro">{e(intro)}</p>' if intro else ''}<button id="all">▶ Play from the start</button></div></header>
+{f'<p class="intro">{e(intro)}</p>' if intro else ''}<div class="acts"><button id="all">▶ Play from the start</button><button id="zip">{DL} Download all · {sum(r['bytes'] for r in rows) / 1e6:.0f} MB</button></div></div></header>
 <nav id="who" aria-label="Filter by person">{tabs}</nav>
 <main><h2>The recordings</h2><ol>{''.join(card(r) for r in main)}</ol>
 {f'<section><h2>B-sides</h2><ol>{"".join(card(r) for r in bside)}</ol></section>' if bside else ''}</main>
@@ -166,7 +175,26 @@ document.querySelectorAll('#who button').forEach(b=>b.onclick=()=>{{const w=b.da
  items.forEach(li=>li.hidden=!!w&&!li.dataset.people.split('|').includes(w))
  document.querySelectorAll('main ol').forEach(ol=>{{const box=ol.closest('section')||ol;box.hidden=![...ol.children].some(li=>!li.hidden);if(!ol.closest('section'))ol.previousElementSibling.hidden=box.hidden}})
  $('all').textContent=w?'▶ Play '+w+'’s recordings':'▶ Play from the start'}})
-a.onended=()=>step(1);a.onplay=a.onpause=()=>{{const on=!a.paused;$('toggle').innerHTML=on?ICON.pause:ICON.play;$('toggle').ariaLabel=on?'Pause':'Play';document.body.classList.toggle('playing',on);items[cur]?.classList.toggle('live',on)}}
+a.onended=()=>step(1);
+// Download all: fetch each MP3 and pack an uncompressed zip in the browser (one big file is over the host's 25 MB limit).
+const CRC=new Uint32Array(256).map((_,n)=>{{for(let k=0;k<8;k++)n=n&1?0xEDB88320^(n>>>1):n>>>1;return n>>>0}})
+const crc32=b=>{{let c=~0;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return ~c>>>0}}
+function zip(files){{const parts=[],dir=[];let off=0
+ for(const f of files){{const name=new TextEncoder().encode(f.name),c=crc32(f.data),h=new DataView(new ArrayBuffer(30))
+  h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x800,true);h.setUint32(14,c,true);h.setUint32(18,f.data.length,true);h.setUint32(22,f.data.length,true);h.setUint16(26,name.length,true)
+  const d=new DataView(new ArrayBuffer(46));d.setUint32(0,0x02014b50,true);d.setUint16(4,20,true);d.setUint16(6,20,true);d.setUint16(8,0x800,true);d.setUint32(16,c,true);d.setUint32(20,f.data.length,true);d.setUint32(24,f.data.length,true);d.setUint16(28,name.length,true);d.setUint32(42,off,true)
+  parts.push(h,name,f.data);dir.push(d,name);off+=30+name.length+f.data.length}}
+ const size=dir.reduce((n,p)=>n+p.byteLength,0),e=new DataView(new ArrayBuffer(22))
+ e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,size,true);e.setUint32(16,off,true)
+ return new Blob([...parts,...dir,e],{{type:'application/zip'}})}}
+$('zip').onclick=async()=>{{const b=$('zip'),label=b.innerHTML,links=[...document.querySelectorAll('.dl')],files=[]
+ b.disabled=true
+ try{{for(const [i,l] of links.entries()){{b.textContent='Preparing '+(i+1)+' of '+links.length+'…';files.push({{name:l.dataset.name,data:new Uint8Array(await (await fetch(l.href)).arrayBuffer())}})}}
+  const notes=await fetch('Liner notes.txt');if(notes.ok)files.push({{name:'Liner notes.txt',data:new Uint8Array(await notes.arrayBuffer())}})
+  const url=URL.createObjectURL(zip(files)),x=document.createElement('a');x.href=url;x.download=document.title+'.zip';x.click();setTimeout(()=>URL.revokeObjectURL(url),60000)
+ }}catch(err){{console.error(err);b.innerHTML=label;b.disabled=false;b.textContent='Download failed, try again';setTimeout(()=>b.innerHTML=label,4000);return}}
+ b.disabled=false;b.innerHTML=label}}
+a.onplay=a.onpause=()=>{{const on=!a.paused;$('toggle').innerHTML=on?ICON.pause:ICON.play;$('toggle').ariaLabel=on?'Pause':'Play';document.body.classList.toggle('playing',on);items[cur]?.classList.toggle('live',on)}}
 a.ontimeupdate=a.onloadedmetadata=()=>{{$('at').textContent=t(a.currentTime);$('len').textContent=t(a.duration);$('pos').max=a.duration||1;$('pos').value=a.currentTime}}
 $('pos').oninput=e=>a.currentTime=e.target.value
 if('mediaSession'in navigator){{navigator.mediaSession.setActionHandler('nexttrack',()=>step(1));navigator.mediaSession.setActionHandler('previoustrack',()=>step(-1))}}
