@@ -62,7 +62,8 @@ def main():
         file = f'{n:02d}.mp3' if web else f'{n:02d} {safe(track_name)}.mp3'
         length = (e - s) / RATE
         year = re.search(r'\b(?:19|20)\d\d\b', date)
-        comment = ' · '.join(v for v in [date, (x.get('Context') or '').strip(), 'From ' + origin] if v)
+        ctx = '' if web else (x.get('Context') or '').strip()  # descriptions stay out of the web album
+        comment = ' · '.join(v for v in [date, ctx, 'From ' + origin] if v)
         jobs.append(['ffmpeg', '-v', 'error', '-y', '-ss', f'{s / RATE:.4f}', '-t', f'{length:.4f}',
                      '-i', str(root / x['Key'][:-2] / (x['Key'][:-2] + '-' + x['Key'][-1] + '.wav')),
                      '-af', f'afade=t=in:d={FADE},afade=t=out:st={max(0, length - FADE):.4f}:d={FADE}',
@@ -71,9 +72,9 @@ def main():
                      '-metadata', f'track={n}/{count}', '-metadata', f'comment={comment}',
                      *(['-metadata', f'date={year[0]}'] if year else []), str(out / file)])
         rows.append(dict(number=n, seconds=length, people=who(people), nice=f'{n:02d} {safe(track_name)}.mp3', name=track_name, meta=' · '.join(v for v in [date, people] if v),
-                         context=(x.get('Context') or '').strip(), origin=origin, file=file))
+                         context=ctx, origin=origin, file=file))
         notes += [f'{n:02d}. {track_name}'] + [f'    {v}' for v in [' · '.join(v for v in [date, people, t.get('Quality')] if v)] if v]
-        notes += ['    ' + x['Context'].strip().replace('\n', '\n    ')] if (x.get('Context') or '').strip() else []
+        notes += ['    ' + ctx.replace('\n', '\n    ')] if ctx else []
         notes += [f"    From {origin}, {x['Key'][:-2]}-{x['Key'][-1]}.wav", '']
     with ThreadPoolExecutor(os.cpu_count() or 4) as pool:
         for n, _ in enumerate(pool.map(lambda j: subprocess.run(j, check=True), jobs), 1):
@@ -106,7 +107,6 @@ def page(name, intro, rows):
         title = re.sub(r'^B-side:\s*', '', r['name'])
         return (f'<li data-src="{r["file"]}" data-title="{e(title)}" data-people="{e("|".join(r["people"]))}"><button class="play" aria-label="Play {e(title)}"><span>{r["number"]}</span></button>'
                 f'<div class="body"><h3>{e(title)}</h3>' + (f'<div class="meta">{e(r["meta"])}</div>' if r['meta'] else '')
-                + (f'<p class="context">{e(r["context"])}</p>' if r['context'] else '')
                 + f'<div class="from">{e(r["origin"])}</div></div><div class="side"><time>{timecode(r["seconds"])}</time>'
                 f'<a class="dl" href="{r["file"]}" download="{e(r["nice"])}" data-name="{e(r["nice"])}" aria-label="Download {e(title)}">{DL}</a></div></li>')
     main = [r for r in rows if not r['name'].startswith('B-side')]
