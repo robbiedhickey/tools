@@ -95,6 +95,10 @@ def who(people):
 DL = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 
 
+CORN = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" class="corn" aria-hidden="true" viewBox="0 0 24 24"><path fill="#ffcd00" d="M11 12H8.82c.8.5 1.53 1.07 2.18 1.68zm-4-1c.27-5.12 2.37-9 5-9c2.66 0 4.77 3.94 5 9.12c1.5-.69 3.17-1.12 5-1.12c-5.75 2.57-3.75 12-10 12c-6 0-4.07-9.43-10-12c1.82 0 3.5.4 5 1m4 0V9H8.24l-.21 2zm0-3V6H9.05c-.25.6-.45 1.27-.62 2zm0-3V3.3c-.55.33-1.05.92-1.5 1.7zm1-2v2h1v1h-1v2h2v1h-2v2h3v1h-3v2h2v1h-1.77c1.19 1.45 1.92 3 2.09 4.23c.99-1.67 1.64-4.39 1.68-7.47C15.94 7 14.13 3 12 3"/></svg>'  # mdi:corn, Material Design Icons, Apache-2.0
+FIELD = '<svg class="field" viewBox="0 0 1200 220" preserveAspectRatio="xMidYMax slice" width="100%" height="220" aria-hidden="true"><defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcd00" stop-opacity="0"/><stop offset=".35" stop-color="#ffcd00" stop-opacity=".12"/><stop offset="1" stop-color="#ffcd00" stop-opacity=".75"/></linearGradient></defs><g stroke="url(#fade)" stroke-width="1.6"><line x1="378.7" y1="0" x2="-3826.1" y2="220"/><line x1="416.8" y1="0" x2="-3064.9" y2="220"/><line x1="448.3" y1="0" x2="-2434.2" y2="220"/><line x1="474.4" y1="0" x2="-1911.4" y2="220"/><line x1="496.1" y1="0" x2="-1478.1" y2="220"/><line x1="514.1" y1="0" x2="-1118.6" y2="220"/><line x1="529.0" y1="0" x2="-820.3" y2="220"/><line x1="541.4" y1="0" x2="-572.6" y2="220"/><line x1="551.7" y1="0" x2="-366.6" y2="220"/><line x1="560.3" y1="0" x2="-195.0" y2="220"/><line x1="567.4" y1="0" x2="-51.6" y2="220"/><line x1="573.4" y1="0" x2="68.5" y2="220"/><line x1="578.5" y1="0" x2="169.8" y2="220"/><line x1="582.8" y1="0" x2="255.8" y2="220"/><line x1="586.5" y1="0" x2="329.6" y2="220"/><line x1="589.7" y1="0" x2="393.9" y2="220"/><line x1="592.5" y1="0" x2="450.9" y2="220"/><line x1="595.1" y1="0" x2="503.0" y2="220"/><line x1="597.6" y1="0" x2="552.0" y2="220"/><line x1="600.0" y1="0" x2="600.0" y2="220"/><line x1="602.4" y1="0" x2="648.0" y2="220"/><line x1="604.9" y1="0" x2="697.0" y2="220"/><line x1="607.5" y1="0" x2="749.1" y2="220"/><line x1="610.3" y1="0" x2="806.1" y2="220"/><line x1="613.5" y1="0" x2="870.4" y2="220"/><line x1="617.2" y1="0" x2="944.2" y2="220"/><line x1="621.5" y1="0" x2="1030.2" y2="220"/><line x1="626.6" y1="0" x2="1131.5" y2="220"/><line x1="632.6" y1="0" x2="1251.6" y2="220"/><line x1="639.7" y1="0" x2="1395.0" y2="220"/><line x1="648.3" y1="0" x2="1566.6" y2="220"/><line x1="658.6" y1="0" x2="1772.6" y2="220"/><line x1="671.0" y1="0" x2="2020.3" y2="220"/><line x1="685.9" y1="0" x2="2318.6" y2="220"/><line x1="703.9" y1="0" x2="2678.1" y2="220"/><line x1="725.6" y1="0" x2="3111.4" y2="220"/><line x1="751.7" y1="0" x2="3634.2" y2="220"/><line x1="783.2" y1="0" x2="4264.9" y2="220"/><line x1="821.3" y1="0" x2="5026.1" y2="220"/></g></svg>'  # field rows, evenly spaced, meeting at the centre
+
+
 def page(name, intro, rows):
     """Album page: one shared player that plays straight through, B-sides in their own section."""
     e = html.escape
@@ -119,9 +123,9 @@ def page(name, intro, rows):
     sub = ' · '.join(v for v in [years, f'{len(rows)} recordings', f'{int(total // 3600)} h {int(total % 3600 // 60)} min'] if v)
     return f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<meta name="theme-color" content="#24124a"><title>{e(name)}</title>
+<meta name="theme-color" content="#0b0b0b"><title>{e(name)}</title>
 <style>
-:root{{--ink:#1d1236;--soft:#6a5f80;--bg:#f7f2ea;--card:#fffdf9;--accent:#e2553f;--deep:#24124a;--line:#e8dfd2}}
+:root{{--ink:#111;--soft:#5c5543;--bg:#f6f1e3;--card:#fffdf6;--accent:#ffcd00;--deep:#0b0b0b;--line:#e6dcc2}}
 *{{box-sizing:border-box}}body{{margin:0;font:16px/1.5 system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--bg);padding-bottom:120px}}
 header{{background:var(--deep);color:#fff;padding:56px 20px 40px}}header>div,main{{max-width:760px;margin:0 auto}}
 .tape{{display:block;margin-bottom:18px}}.tape .r{{transform-box:fill-box;transform-origin:center}}body.playing .tape .r{{animation:spin 2.4s linear infinite}}
@@ -149,9 +153,16 @@ li.on .play{{background:var(--accent);border-color:var(--accent);color:#fff}}
 .seek{{display:flex;gap:10px;align-items:center;font-size:12px;font-variant-numeric:tabular-nums;color:#d8cdef}}input[type=range]{{flex:1;accent-color:var(--accent)}}
 button:focus-visible{{outline:3px solid #f3c86a;outline-offset:2px}}
 @media (max-width:520px){{li{{gap:12px}}.from{{display:none}}}}
+#all{{color:#111}}li.on .play{{color:#111}}.ctl #toggle{{background:var(--accent);color:#111}}#who button.on{{background:#111;border-color:#111}}
+header{{position:relative;padding-bottom:150px;border-bottom:6px solid var(--accent);background:radial-gradient(120% 90% at 50% 0%,#232016 0%,#0b0b0b 70%)}}
+header .kicker{{display:inline-block;color:var(--accent);font:800 13px system-ui;letter-spacing:.22em;text-transform:uppercase;margin-bottom:8px}}header .kicker .corn{{vertical-align:-3px;margin-right:6px}}
+header h1{{font-family:Georgia,'Times New Roman',serif;font-weight:700}}.sub{{color:#d9cfa8}}
+.field{{position:absolute;left:0;right:0;bottom:0;display:block}}
+.tape rect:first-child{{fill:#2a2a2a}}
+header>div{{position:relative;z-index:1}}
 </style>
-<header><div><svg class="tape" viewBox="0 0 120 76" width="96" height="61" aria-hidden="true"><rect x="2" y="2" width="116" height="72" rx="6" fill="#5b3fa0"/><rect x="10" y="8" width="100" height="40" rx="3" fill="#f7f2ea"/><rect x="10" y="8" width="100" height="9" fill="#e2553f"/><rect x="30" y="23" width="60" height="20" rx="10" fill="#1d1236"/><g class="r"><circle cx="42" cy="33" r="7" fill="#f3c86a"/><path d="M42 27v12M36 33h12" stroke="#1d1236" stroke-width="2"/></g><g class="r"><circle cx="78" cy="33" r="7" fill="#f3c86a"/><path d="M78 27v12M72 33h12" stroke="#1d1236" stroke-width="2"/></g><path d="M26 74l6-16h56l6 16z" fill="#00000033"/><circle cx="40" cy="66" r="3" fill="#00000055"/><circle cx="80" cy="66" r="3" fill="#00000055"/></svg><h1>{e(name)}</h1><div class="sub">{e(sub)}</div>
-{f'<p class="intro">{e(intro)}</p>' if intro else ''}<div class="acts"><button id="all">▶ Play from the start</button><button id="zip">{DL} Download all · {sum(r['bytes'] for r in rows) / 1e6:.0f} MB</button></div></div></header>
+<header><div><span class="kicker">{CORN}From Iowa, with love</span><svg class="tape" viewBox="0 0 120 76" width="96" height="61" aria-hidden="true"><rect x="2" y="2" width="116" height="72" rx="6" fill="#5b3fa0"/><rect x="10" y="8" width="100" height="40" rx="3" fill="#f7f2ea"/><rect x="10" y="8" width="100" height="9" fill="#e2553f"/><rect x="30" y="23" width="60" height="20" rx="10" fill="#1d1236"/><g class="r"><circle cx="42" cy="33" r="7" fill="#f3c86a"/><path d="M42 27v12M36 33h12" stroke="#1d1236" stroke-width="2"/></g><g class="r"><circle cx="78" cy="33" r="7" fill="#f3c86a"/><path d="M78 27v12M72 33h12" stroke="#1d1236" stroke-width="2"/></g><path d="M26 74l6-16h56l6 16z" fill="#00000033"/><circle cx="40" cy="66" r="3" fill="#00000055"/><circle cx="80" cy="66" r="3" fill="#00000055"/></svg><h1>{e(name)}</h1><div class="sub">{e(sub)}</div>
+{f'<p class="intro">{e(intro)}</p>' if intro else ''}<div class="acts"><button id="all">▶ Play from the start</button><button id="zip">{DL} Download all · {sum(r['bytes'] for r in rows) / 1e6:.0f} MB</button></div></div>{FIELD}</header>
 <nav id="who" aria-label="Filter by person">{tabs}</nav>
 <main><h2>The recordings</h2><ol>{''.join(card(r) for r in main)}</ol>
 {f'<section><h2>B-sides</h2><ol>{"".join(card(r) for r in bside)}</ol></section>' if bside else ''}</main>
